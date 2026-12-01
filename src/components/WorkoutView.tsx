@@ -1,0 +1,811 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Exercise,
+  ExerciseBest,
+  LoggedExercise,
+  Profile,
+  RoutineKey,
+  SetEntry,
+  WorkoutSession,
+} from '../types';
+import { EXERCISE_MAP, EXERCISES, ROUTINE_PRESETS, getGifUrl } from '../data/exercises';
+import { getRankForCR } from '../data/ranks';
+import {
+  computeExerciseCR,
+  computeSessionVolumeLbs,
+  computeSetE1RMLbs,
+  displayToLbs,
+  formatWeight,
+  lbsToDisplay,
+} from '../utils/scoring';
+import { playRestCompleteTone } from '../utils/storage';
+import { RankCrest } from './RankCrest';
+
+interface WorkoutViewProps {
+  profile: Profile;
+  bests: Record<string, ExerciseBest>;
+  currentOverallCR: number;
+  sessions: WorkoutSession[];
+  onInspectExercise: (exercise: Exercise) => void;
+  onCompleteSession: (
+    session: Omit<WorkoutSession, 'id' | 'crBefore' | 'crAfter'>,
+    conquestAward: number
+  ) => void;
+}
+
+interface DraftExercise {
+  exerciseId: string;
+  sets: SetEntry[];
+}
+
+function makeUid(): string {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+function formatClock(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+export const WorkoutView: React.FC<WorkoutViewProps> = ({
+  profile,
+  bests,
+  currentOverallCR,
+  sessions,
+  onInspectExercise,
+  onCompleteSession,
+}) => {
+  const [routineKey, setRoutineKey] = useState<RoutineKey>('dayA');
+  const [draftExercises, setDraftExercises] = useState<DraftExercise[]>([]);
+  const [showInlineGifs, setShowInlineGifs] = useState<boolean>(true);
+  const [showAddLift, setShowAddLift] = useState<boolean>(false);
+
+  // 60-minute Chop Shop Session Clock
+  const [sessionSec, setSessionSec] = useState<number>(0);
+  const [sessionRunning, setSessionRunning] = useState<boolean>(false);
+
+  // Automatic Rest Timer
+  const [restRemaining, setRestRemaining] = useState<number>(0);
+  const [restActive, setRestActive] = useState<boolean>(false);
+
+  // Finish session state
+  const [painScore, setPainScore] = useState<number>(0);
+  const [notes, setNotes] = useState<string>('');
+  const [statusError, setStatusError] = useState<string>('');
+
+  // Build smart initial draft from last session or exercise defaults
+  const buildDraftForRoutine = (key: RoutineKey): DraftExercise[] => {
+    const ids =
+      key === 'custom'
+        ? ['pull-ups', 'incline-db-bench', 'bulgarian-split-squat']
+        : ROUTINE_PRESETS[key].exerciseIds;
+
+    const profileSessions = sessions.filter((s) => s.profileId === profile.id);
+
+    return ids.map((id) => {
+      const ex = EXERCISE_MAP[id];
+      const lastLogged = profileSessions
+        .flatMap((s) => s.exercises)
+        .find((le) => le.exerciseId === id);
+
+      const defaultRepNum = parseInt(ex.defaultReps, 10) || 10;
+      const setsCount = ex.defaultSets;
+      const sets: SetEntry[] = Array.from({ length: setsCount }, (_, idx) => {
+        const prev = lastLogged?.sets[idx] ?? lastLogged?.sets[0];
+        let initialWeight = prev ? prev.weight : 0;
+        if (!prev && ex.scoringType === 'weighted') {
+          if (ex.id === 'forearm-armor') initialWeight = 5;
+          else if (ex.id === 'reverse-wrist-curl') initialWeight = 10;
+          else if (ex.id === 'face-pulls') initialWeight = 30;
+          else initialWeight = profile.sexStandard === 'male' ? 45 : 25;
+        }
+        return {
+          id: makeUid(),
+          weight: initialWeight,
+          reps: prev ? prev.reps : defaultRepNum,
+          completed: false,
+        };
+      });
+
+      return { exerciseId: id, sets };
+    });
+  };
+
+  useEffect(() => {
+    setDraftExercises(buildDraftForRoutine(routineKey));
+    setStatusError('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routineKey, profile.id]);
+
+  // Session stopwatch ticker
+  useEffect(() => {
+    if (!sessionRunning) return;
+    const t = window.setInterval(() => setSessionSec((s) => s + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [sessionRunning]);
+
+  // Rest countdown ticker
+  useEffect(() => {
+    if (!restActive) return;
+    if (restRemaining <= 0) {
+      setRestActive(false);
+      playRestCompleteTone();
+      return;
+    }
+    const t = window.setInterval(() => {
+      setRestRemaining((prev) => {
+        if (prev <= 1) {
+          setRestActive(false);
+          playRestCompleteTone();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [restActive, restRemaining]);
+
+  const updateSet = (
+    exIndex: number,
+    setIndex: number,
+    patch: Partial<SetEntry>,
+    triggerRestSec?: number
+  ) => {
+    setDraftExercises((prev) =>
+      prev.map((item, ei) => {
+        if (ei !== exIndex) return item;
+        return {
+          ...item,
+          sets: item.sets.map((s, si) => (si === setIndex ? { ...s, ...patch } : s)),
+        };
+      })
+    );
+
+    if (patch.completed === true) {
+      if (!sessionRunning) setSessionRunning(true);
+      if (triggerRestSec && triggerRestSec > 0) {
+        setRestRemaining(triggerRestSec);
+        setRestActive(true);
+      }
+    }
+    setStatusError('');
+  };
+
+  const addSetToExercise = (exIndex: number) => {
+    setDraftExercises((prev) =>
+      prev.map((item, ei) => {
+        if (ei !== exIndex) return item;
+        const last = item.sets[item.sets.length - 1];
+        return {
+          ...item,
+          sets: [
+            ...item.sets,
+            {
+              id: makeUid(),
+              weight: last ? last.weight : 0,
+              reps: last ? last.reps : 8,
+              completed: false,
+            },
+          ],
+        };
+      })
+    );
+  };
+
+  const removeSetFromExercise = (exIndex: number, setIndex: number) => {
+    setDraftExercises((prev) =>
+      prev.map((item, ei) => {
+        if (ei !== exIndex || item.sets.length <= 1) return item;
+        return {
+          ...item,
+          sets: item.sets.filter((_, si) => si !== setIndex),
+        };
+      })
+    );
+  };
+
+  const addCustomExercise = (exerciseId: string) => {
+    const ex = EXERCISE_MAP[exerciseId];
+    if (!ex) return;
+    if (draftExercises.some((d) => d.exerciseId === exerciseId)) {
+      setShowAddLift(false);
+      return;
+    }
+    const defaultRepNum = parseInt(ex.defaultReps, 10) || 10;
+    const initWeight = ex.scoringType === 'weighted' ? (profile.sexStandard === 'male' ? 45 : 25) : 0;
+    setDraftExercises((prev) => [
+      ...prev,
+      {
+        exerciseId,
+        sets: Array.from({ length: ex.defaultSets }, () => ({
+          id: makeUid(),
+          weight: initWeight,
+          reps: defaultRepNum,
+          completed: false,
+        })),
+      },
+    ]);
+    setShowAddLift(false);
+  };
+
+  const removeExercise = (exIndex: number) => {
+    setDraftExercises((prev) => prev.filter((_, i) => i !== exIndex));
+  };
+
+  const completedSetsCount = useMemo(
+    () => draftExercises.reduce((acc, ex) => acc + ex.sets.filter((s) => s.completed).length, 0),
+    [draftExercises]
+  );
+
+  const totalSetsCount = useMemo(
+    () => draftExercises.reduce((acc, ex) => acc + ex.sets.length, 0),
+    [draftExercises]
+  );
+
+  const liveVolumeLbs = useMemo(
+    () => computeSessionVolumeLbs(draftExercises, profile.bodyweightLbs),
+    [draftExercises, profile.bodyweightLbs]
+  );
+
+  const handleFinishSession = () => {
+    if (completedSetsCount === 0) {
+      setStatusError('Check off at least 1 completed set before locking in the session.');
+      return;
+    }
+
+    const loggedExercises: LoggedExercise[] = draftExercises
+      .map((item): LoggedExercise | null => {
+        const ex = EXERCISE_MAP[item.exerciseId];
+        const doneSets = item.sets.filter((s) => s.completed);
+        if (doneSets.length === 0) return null;
+
+        let bestE1RM = 0;
+        let achievedCR = 0;
+        if (ex && ex.scoringType !== 'completion') {
+          for (const s of doneSets) {
+            const e1rm = computeSetE1RMLbs(ex, s.weight, s.reps, profile.bodyweightLbs);
+            const cr = computeExerciseCR(ex, e1rm, profile);
+            if (cr > achievedCR || (cr === achievedCR && e1rm > bestE1RM)) {
+              bestE1RM = e1rm;
+              achievedCR = cr;
+            }
+          }
+        }
+        return {
+          exerciseId: item.exerciseId,
+          sets: doneSets,
+          bestE1RM: bestE1RM > 0 ? Math.round(bestE1RM * 10) / 10 : undefined,
+          achievedCR: achievedCR > 0 ? achievedCR : undefined,
+        };
+      })
+      .filter((x): x is LoggedExercise => x !== null);
+
+    const routineLabel =
+      routineKey === 'custom' ? 'Custom Chop Shop Session' : ROUTINE_PRESETS[routineKey].label;
+
+    const conquestAward = completedSetsCount * 15 + (routineKey === 'mobility' || routineKey === 'cardio' ? 40 : 60);
+
+    onCompleteSession(
+      {
+        profileId: profile.id,
+        dateISO: new Date().toISOString(),
+        routineKey,
+        routineLabel,
+        durationSec: Math.max(60, sessionSec),
+        exercises: loggedExercises,
+        totalVolumeLbs: liveVolumeLbs,
+        painScore: profile.showDigit3Notes ? painScore : undefined,
+        notes: notes.trim() || undefined,
+      },
+      conquestAward
+    );
+
+    // Reset timers & draft checkboxes
+    setSessionRunning(false);
+    setSessionSec(0);
+    setRestActive(false);
+    setRestRemaining(0);
+    setNotes('');
+    setPainScore(0);
+    setDraftExercises(buildDraftForRoutine(routineKey));
+  };
+
+  // Chop Shop 60-minute phase indicator
+  const sessionMinutes = sessionSec / 60;
+  const activeBlock =
+    sessionMinutes < 10 ? 'Block 1: Mobility (0-10m)' : sessionMinutes < 45 ? 'Block 2: Strength (10-45m)' : 'Block 3: Cardio (45-60m)';
+
+  const stepAmountLbs = profile.unit === 'kg' ? displayToLbs(2.5, 'kg') : 5;
+
+  return (
+    <div className="view-stack">
+      {/* 60-Minute Chop Shop Clock & Rest Timer Bar */}
+      <section className="clock-strip" aria-label="Session timer and routine controls">
+        <div className="clock-main">
+          <div>
+            <p className="meta-label">60-Min Chop Shop Clock · {activeBlock}</p>
+            <div className="clock-readout">
+              <span className="tabular-big">{formatClock(sessionSec)}</span>
+              <span className="clock-cap">/ 60:00</span>
+            </div>
+          </div>
+          <div className="clock-actions">
+            <button
+              type="button"
+              className={`btn-secondary ${sessionRunning ? 'is-running' : ''}`}
+              onClick={() => setSessionRunning((r) => !r)}
+            >
+              {sessionRunning ? 'Pause' : sessionSec > 0 ? 'Resume' : 'Start Clock'}
+            </button>
+            {sessionSec > 0 && (
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => {
+                  setSessionRunning(false);
+                  setSessionSec(0);
+                }}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* 3-phase proportional bar: 10m (16.7%) | 35m (58.3%) | 15m (25%) */}
+        <div className="session-phase-bar" aria-hidden="true">
+          <div
+            className="session-phase-fill"
+            style={{ width: `${Math.min(100, (sessionSec / 3600) * 100)}%` }}
+          />
+          <span className="phase-tick" style={{ left: '16.7%' }} />
+          <span className="phase-tick" style={{ left: '75%' }} />
+        </div>
+
+        {/* Active Rest Timer Banner */}
+        {(restActive || restRemaining > 0) && (
+          <div className="rest-banner" role="status" aria-live="polite">
+            <div className="rest-info">
+              <span className="rest-label">Rest Timer</span>
+              <strong className="rest-time">{formatClock(restRemaining)}</strong>
+            </div>
+            <div className="rest-controls">
+              <button
+                type="button"
+                className="btn-mini"
+                onClick={() => setRestRemaining((r) => Math.max(0, r - 15))}
+              >
+                -15s
+              </button>
+              <button
+                type="button"
+                className="btn-mini"
+                onClick={() => {
+                  setRestRemaining((r) => r + 15);
+                  setRestActive(true);
+                }}
+              >
+                +15s
+              </button>
+              <button
+                type="button"
+                className="btn-mini"
+                onClick={() => {
+                  setRestActive(false);
+                  setRestRemaining(0);
+                }}
+              >
+                Skip
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Routine Selector & Display Controls */}
+      <section className="routine-bar">
+        <div className="routine-tabs" role="tablist" aria-label="Select workout routine">
+          {(['dayA', 'dayB', 'mobility', 'cardio'] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={routineKey === key}
+              className={`routine-tab ${routineKey === key ? 'is-active' : ''}`}
+              onClick={() => setRoutineKey(key)}
+            >
+              {ROUTINE_PRESETS[key].shortLabel}
+            </button>
+          ))}
+        </div>
+
+        <div className="routine-toolbar">
+          <p className="routine-summary">
+            {routineKey === 'custom'
+              ? 'Custom exercise selection'
+              : ROUTINE_PRESETS[routineKey].description}
+          </p>
+          <div className="toolbar-buttons">
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => setShowInlineGifs((v) => !v)}
+            >
+              {showInlineGifs ? 'Hide Form GIFs' : 'Show Form GIFs'}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setShowAddLift((v) => !v)}
+            >
+              + Add Lift
+            </button>
+          </div>
+        </div>
+
+        {showAddLift && (
+          <div className="add-lift-drawer">
+            <div className="add-lift-header">
+              <span>Add any exercise to this session</span>
+              <button type="button" className="btn-ghost" onClick={() => setShowAddLift(false)}>
+                Close
+              </button>
+            </div>
+            <div className="add-lift-grid">
+              {EXERCISES.map((ex) => {
+                const alreadyIn = draftExercises.some((d) => d.exerciseId === ex.id);
+                return (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    className={`add-lift-option ${alreadyIn ? 'is-added' : ''}`}
+                    disabled={alreadyIn}
+                    onClick={() => addCustomExercise(ex.id)}
+                  >
+                    <span>{ex.shortName}</span>
+                    <span className="meta-small">{alreadyIn ? 'In Session' : ex.category}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Exercise Cards */}
+      <section className="exercise-list" aria-label="Active workout exercises">
+        {draftExercises.map((draft, exIdx) => {
+          const ex = EXERCISE_MAP[draft.exerciseId];
+          if (!ex) return null;
+          const prevBest = bests[ex.id];
+          const isCompletionOnly = ex.scoringType === 'completion';
+
+          // Best projected CR in this exercise right now
+          let sessionBestCR = 0;
+          if (!isCompletionOnly) {
+            for (const s of draft.sets) {
+              if (s.reps > 0) {
+                const e1rm = computeSetE1RMLbs(ex, s.weight, s.reps, profile.bodyweightLbs);
+                const cr = computeExerciseCR(ex, e1rm, profile);
+                if (cr > sessionBestCR) sessionBestCR = cr;
+              }
+            }
+          }
+          const displayCR = Math.max(prevBest?.cr ?? 0, sessionBestCR);
+          const displayRank = getRankForCR(displayCR);
+          const isNewPR = !isCompletionOnly && sessionBestCR > (prevBest?.cr ?? 0) && draft.sets.some((s) => s.completed);
+
+          return (
+            <article key={ex.id} className="exercise-card">
+              <div className="exercise-head">
+                <div className="exercise-title-group">
+                  {!isCompletionOnly && <RankCrest rank={displayRank} size={40} />}
+                  <div>
+                    <div className="exercise-kicker">
+                      <span>{ex.targetMuscles}</span>
+                      {isNewPR && <span className="pr-tag">NEW PR</span>}
+                    </div>
+                    <h3 className="exercise-name">{ex.name}</h3>
+                    <div className="exercise-subline">
+                      <span>Target: {ex.defaultSets} × {ex.defaultReps}</span>
+                      <span>·</span>
+                      <span>
+                        {isCompletionOnly
+                          ? 'Conquest XP'
+                          : prevBest
+                            ? `Best: ${displayRank.shortName} (${prevBest.cr} CR)`
+                            : 'Unranked (Log set to place)'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="exercise-head-actions">
+                  <button
+                    type="button"
+                    className="btn-form-guide"
+                    onClick={() => onInspectExercise(ex)}
+                  >
+                    Form &amp; Ranks
+                  </button>
+                  {draftExercises.length > 1 && (
+                    <button
+                      type="button"
+                      className="btn-icon-subtle"
+                      onClick={() => removeExercise(exIdx)}
+                      aria-label={`Remove ${ex.name}`}
+                      title="Remove from session"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Inline 4-second looping biomechanical Form GIF */}
+              {showInlineGifs && (
+                <button
+                  type="button"
+                  className="inline-gif-strip"
+                  onClick={() => onInspectExercise(ex)}
+                  aria-label={`Open full form guide for ${ex.name}`}
+                >
+                  <img
+                    src={getGifUrl(ex.gifFile)}
+                    alt={`${ex.name} form loop`}
+                    className="inline-gif-img"
+                  />
+                  <div className="inline-gif-copy">
+                    <span className="inline-gif-tempo">{ex.tempo}</span>
+                    <p className="inline-gif-cue">{ex.cues[0]}</p>
+                    <span className="inline-gif-cta">Tap for full cues &amp; WoW rank targets</span>
+                  </div>
+                </button>
+              )}
+
+              {/* Kyle's Left Digit III Clinical Safety Cue */}
+              {profile.showDigit3Notes && ex.digit3Note && (
+                <div className="digit3-inline">
+                  <strong>Left Digit III:</strong> {ex.digit3Note}
+                </div>
+              )}
+
+              {/* Set Logger Table */}
+              <div className="sets-table">
+                <div className="sets-header">
+                  <span>Set</span>
+                  {ex.scoringType !== 'completion' && (
+                    <span>
+                      {ex.scoringType === 'bodyweight_plus'
+                        ? `+Weight (${profile.unit})`
+                        : ex.scoringType === 'reps_only'
+                          ? `+Load (${profile.unit})`
+                          : `Weight (${profile.unit})`}
+                    </span>
+                  )}
+                  <span>{ex.scoringType === 'completion' ? 'Duration / Reps' : 'Reps'}</span>
+                  <span className="col-right">Done</span>
+                </div>
+
+                {draft.sets.map((set, sIdx) => {
+                  const displayW = lbsToDisplay(set.weight, profile.unit);
+                  const setE1RM = computeSetE1RMLbs(ex, set.weight, set.reps, profile.bodyweightLbs);
+                  const setCR = computeExerciseCR(ex, setE1RM, profile);
+                  const setRank = getRankForCR(setCR);
+
+                  return (
+                    <div key={set.id} className={`set-row ${set.completed ? 'is-done' : ''}`}>
+                      <div className="set-num-cell">
+                        <span className="set-num">{sIdx + 1}</span>
+                        {!isCompletionOnly && setCR > 0 && (
+                          <span className="set-cr-hint" style={{ color: setRank.accentColor }}>
+                            {setCR}
+                          </span>
+                        )}
+                      </div>
+
+                      {ex.scoringType !== 'completion' && (
+                        <div className="stepper-cell">
+                          <button
+                            type="button"
+                            className="step-btn"
+                            aria-label="Decrease weight"
+                            onClick={() =>
+                              updateSet(exIdx, sIdx, {
+                                weight: Math.max(0, set.weight - stepAmountLbs),
+                              })
+                            }
+                          >
+                            −
+                          </button>
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            min={0}
+                            step={profile.unit === 'kg' ? 0.5 : 2.5}
+                            className="num-input"
+                            aria-label={`Set ${sIdx + 1} weight in ${profile.unit}`}
+                            value={displayW}
+                            onChange={(e) => {
+                              const parsed = parseFloat(e.target.value);
+                              updateSet(exIdx, sIdx, {
+                                weight: Number.isFinite(parsed) && parsed >= 0 ? displayToLbs(parsed, profile.unit) : 0,
+                              });
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="step-btn"
+                            aria-label="Increase weight"
+                            onClick={() =>
+                              updateSet(exIdx, sIdx, {
+                                weight: set.weight + stepAmountLbs,
+                              })
+                            }
+                          >
+                            +
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="stepper-cell">
+                        <button
+                          type="button"
+                          className="step-btn"
+                          aria-label="Decrease reps"
+                          onClick={() =>
+                            updateSet(exIdx, sIdx, {
+                              reps: Math.max(1, set.reps - 1),
+                            })
+                          }
+                        >
+                          −
+                        </button>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          className="num-input"
+                          aria-label={`Set ${sIdx + 1} reps`}
+                          value={set.reps}
+                          onChange={(e) => {
+                            const parsed = parseInt(e.target.value, 10);
+                            updateSet(exIdx, sIdx, {
+                              reps: Number.isFinite(parsed) && parsed > 0 ? parsed : 1,
+                            });
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="step-btn"
+                          aria-label="Increase reps"
+                          onClick={() =>
+                            updateSet(exIdx, sIdx, {
+                              reps: set.reps + 1,
+                            })
+                          }
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <div className="set-done-cell">
+                        <button
+                          type="button"
+                          className={`check-btn ${set.completed ? 'is-checked' : ''}`}
+                          aria-pressed={set.completed}
+                          aria-label={`Mark set ${sIdx + 1} complete`}
+                          onClick={() =>
+                            updateSet(
+                              exIdx,
+                              sIdx,
+                              { completed: !set.completed },
+                              !set.completed ? ex.restSec : undefined
+                            )
+                          }
+                        >
+                          ✓
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="exercise-foot">
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => addSetToExercise(exIdx)}
+                >
+                  + Add Set
+                </button>
+                {draft.sets.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => removeSetFromExercise(exIdx, draft.sets.length - 1)}
+                  >
+                    Remove Last Set
+                  </button>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </section>
+
+      {/* Finish Session & Pain Engine Check-in */}
+      <section className="finish-panel">
+        <div className="finish-stats">
+          <div>
+            <span className="meta-label">Completed Sets</span>
+            <strong className="finish-val">
+              {completedSetsCount} / {totalSetsCount}
+            </strong>
+          </div>
+          <div>
+            <span className="meta-label">Session Volume</span>
+            <strong className="finish-val">{formatWeight(liveVolumeLbs, profile.unit)}</strong>
+          </div>
+          <div>
+            <span className="meta-label">Current Arena CR</span>
+            <strong className="finish-val">{currentOverallCR} CR</strong>
+          </div>
+        </div>
+
+        {profile.showDigit3Notes && (
+          <div className="pain-engine-box">
+            <div className="pain-header">
+              <label htmlFor="pain-slider" className="subhead">
+                24-Hour Pain Engine Check-In (Left Digit III)
+              </label>
+              <strong className={`pain-badge ${painScore > 2 ? 'is-alert' : ''}`}>
+                {painScore} / 10
+              </strong>
+            </div>
+            <input
+              id="pain-slider"
+              type="range"
+              min={0}
+              max={10}
+              value={painScore}
+              onChange={(e) => setPainScore(parseInt(e.target.value, 10))}
+              className="pain-slider"
+            />
+            <p className={`pain-note ${painScore > 2 ? 'is-alert' : ''}`}>
+              {painScore <= 2
+                ? 'Inside Law 1 threshold (<= 2/10). Confirm return to 0/10 within 2 hours.'
+                : 'ALERT: Pain exceeds Law 1 ceiling (<= 2/10). Use lifting straps or drop load next session.'}
+            </p>
+          </div>
+        )}
+
+        <div className="notes-field">
+          <label htmlFor="session-notes" className="meta-label">
+            Session Notes (optional)
+          </label>
+          <input
+            id="session-notes"
+            type="text"
+            className="text-input"
+            placeholder="e.g. Felt strong on pull-ups, 12% incline walk with wife"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </div>
+
+        {statusError && (
+          <p className="error-banner" role="alert">
+            {statusError}
+          </p>
+        )}
+
+        <button type="button" className="btn-primary btn-full" onClick={handleFinishSession}>
+          Lock In Session &amp; Update Arena Rating
+        </button>
+      </section>
+    </div>
+  );
+};

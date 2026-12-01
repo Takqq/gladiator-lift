@@ -1,0 +1,121 @@
+export type WeightUnit = 'lbs' | 'kg';
+export type SexStandard = 'male' | 'female';
+export type ExerciseCategory = 'pull' | 'push' | 'legs' | 'core' | 'forearm' | 'mobility' | 'cardio';
+export type RoutineKey = 'dayA' | 'dayB' | 'mobility' | 'cardio' | 'custom';
+export type ScoringType = 'weighted' | 'bodyweight_plus' | 'reps_only' | 'completion';
+export type NavTab = 'workout' | 'arena' | 'library' | 'history';
+
+export interface RankTier {
+  id: string;
+  name: string;
+  shortName: string;
+  minCR: number;
+  maxCR: number;
+  title: string;
+  accentColor: string;
+  trimColor: string;
+  tierIndex: number;
+}
+
+export interface ExerciseStandard {
+  /** Minimum value for 1000 CR (Combatant I) and maximum for 2700 CR (Rank 1 Gladiator).
+   *  For 'weighted' / 'bodyweight_plus': E1RM divided by bodyweight (BW ratio).
+   *  For 'reps_only': Max single-set reps (or weighted equivalent).
+   */
+  combatant: number;
+  challenger: number;
+  rival: number;
+  duelist: number;
+  elite: number;
+  gladiator: number;
+  r1Gladiator: number;
+}
+
+export interface Exercise {
+  id: string;
+  name: string;
+  shortName: string;
+  category: ExerciseCategory;
+  routineGroup: 'dayA' | 'dayB' | 'mobility' | 'cardio' | 'bonus';
+  gifFile: string;
+  defaultSets: number;
+  defaultReps: string;
+  restSec: number;
+  tempo: string;
+  targetMuscles: string;
+  climbingTransfer: string;
+  cues: string[];
+  digit3Note?: string;
+  scoringType: ScoringType;
+  isPerSide?: boolean;
+  standards?: {
+    male: ExerciseStandard;
+    female: ExerciseStandard;
+  };
+}
+
+export interface SetEntry {
+  id: string;
+  weight: number; // stored in lbs internally, displayed in profile unit
+  reps: number;
+  completed: boolean;
+  rpe?: number;
+}
+
+export interface LoggedExercise {
+  exerciseId: string;
+  sets: SetEntry[];
+  bestE1RM?: number; // in lbs
+  achievedCR?: number;
+}
+
+export interface WorkoutSession {
+  id: string;
+  profileId: string;
+  dateISO: string;
+  routineKey: RoutineKey;
+  routineLabel: string;
+  durationSec: number;
+  exercises: LoggedExercise[];
+  totalVolumeLbs: number;
+  painScore?: number; // 0-10 optional 24-Hour Pain Engine check-in
+  notes?: string;
+  crBefore: number;
+  crAfter: number;
+}
+
+export interface Profile {
+  id: string;
+  name: string;
+  roleLabel: string;
+  bodyweightLbs: number;
+  unit: WeightUnit;
+  sexStandard: SexStandard;
+  showDigit3Notes: boolean;
+  conquestXP: number;
+}
+
+export interface ExerciseBest {
+  exerciseId: string;
+  bestE1RMLbs: number;
+  bestWeightLbs: number;
+  bestReps: number;
+  cr: number;
+  dateISO: string;
+}
+
+export interface CategorySummary {
+  category: Exclude<ExerciseCategory, 'mobility' | 'cardio'>;
+  label: string;
+  cr: number;
+  rank: RankTier;
+  loggedCount: number;
+  totalCount: number;
+  topExerciseName?: string;
+}
+
+export interface AppState {
+  activeProfileId: string;
+  profiles: Profile[];
+  sessions: WorkoutSession[];
+}
