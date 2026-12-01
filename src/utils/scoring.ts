@@ -46,6 +46,12 @@ export function computeSetE1RMLbs(
     const weightBonus = weightLbs > 0 ? 1 + weightLbs / Math.max(80, bodyweightLbs) : 1;
     return Math.round(reps * weightBonus * 10) / 10;
   }
+  if (exercise.scoringType === 'timed_carry') {
+    // reps = carry duration in seconds; 30s = 1.0x per-hand weight, 45s = 1.15x, capped at 1.3x
+    if (weightLbs <= 0) return 0;
+    const durationFactor = Math.min(1.3, 0.7 + (Math.min(reps, 60) / 30) * 0.3);
+    return weightLbs * durationFactor;
+  }
 
   const effectiveLoad =
     exercise.scoringType === 'bodyweight_plus' ? bodyweightLbs + weightLbs : weightLbs;
@@ -110,6 +116,9 @@ export function getStandardTargetLabel(
     return `${Math.round(thresholdVal)} reps`;
   }
   const totalLbs = thresholdVal * profile.bodyweightLbs;
+  if (exercise.scoringType === 'timed_carry') {
+    return `${formatWeight(totalLbs, profile.unit)}/hand (30s)`;
+  }
   if (exercise.scoringType === 'bodyweight_plus') {
     const addedLbs = totalLbs - profile.bodyweightLbs;
     if (addedLbs <= 1) {
@@ -241,6 +250,9 @@ export function computeSessionVolumeLbs(
       if (!s.completed || s.reps <= 0) continue;
       if (ex.scoringType === 'bodyweight_plus') {
         vol += (bodyweightLbs + s.weight) * s.reps;
+      } else if (ex.scoringType === 'timed_carry') {
+        // Count both hands across 10-second carry blocks so tonnage stays realistic
+        vol += s.weight * 2 * Math.max(1, Math.round(s.reps / 5));
       } else if (ex.scoringType === 'weighted') {
         vol += s.weight * s.reps * (ex.isPerSide ? 2 : 1);
       } else {

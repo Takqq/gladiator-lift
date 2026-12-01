@@ -13,7 +13,7 @@ interface LibraryViewProps {
 type GroupFilter = 'all' | 'dayA' | 'dayB' | 'mobility' | 'cardio' | 'bonus';
 
 const FILTER_OPTIONS: Array<{ key: GroupFilter; label: string }> = [
-  { key: 'all', label: 'All (21)' },
+  { key: 'all', label: `All (${EXERCISES.length})` },
   { key: 'dayA', label: 'Day A' },
   { key: 'dayB', label: 'Day B' },
   { key: 'mobility', label: 'Mobility' },

@@ -264,6 +264,33 @@ export const EXERCISES: Exercise[] = [
       female: { combatant: 0.025, challenger: 0.04, rival: 0.06, duelist: 0.08, elite: 0.10, gladiator: 0.12, r1Gladiator: 0.15 },
     },
   },
+  {
+    id: 'farmers-carry',
+    name: "Farmer's Carries (Heavy Walk)",
+    shortName: "Farmer's Carry",
+    category: 'forearm',
+    routineGroup: 'dayA',
+    gifFile: 'farmers-carry.gif',
+    defaultSets: 3,
+    defaultReps: '30s',
+    restSec: 75,
+    tempo: '30-45s crisp loaded march',
+    targetMuscles: 'Forearm Flexors, Upper Traps, Scap Stabilizers, Braced Core',
+    climbingTransfer: 'Builds crushing grip endurance, packed-scapula armor, and full-body core stiffness.',
+    cues: [
+      'Pack shoulder blades down and back, stand tall with ribs stacked over pelvis.',
+      'Crush round dumbbell or trap-bar handles evenly with zero side-to-side sway.',
+      'Log weight PER HAND and carry time in seconds (target 30-45s per set).',
+    ],
+    digit3Note: 'Round handles = 100% GREEN LIGHT composite hook for 5/5 FDP. Keep wrists strictly neutral with zero sideways twist on 3rd MCP.',
+    scoringType: 'timed_carry',
+    isPerSide: true,
+    standards: {
+      // Per-hand weight normalized to 30s carry / BW (1.0 = full BW in EACH hand for 30s!)
+      male: { combatant: 0.25, challenger: 0.38, rival: 0.50, duelist: 0.62, elite: 0.72, gladiator: 0.82, r1Gladiator: 1.00 },
+      female: { combatant: 0.18, challenger: 0.28, rival: 0.38, duelist: 0.48, elite: 0.56, gladiator: 0.64, r1Gladiator: 0.78 },
+    },
+  },
 
   // =========================================================================
   // BLOCK 2B: DAY B — ANTAGONIST PUSH + HIGH-STEP LEGS + HEEL-HOOK CHAIN
@@ -556,8 +583,8 @@ export const ROUTINE_PRESETS = {
     label: 'Day A: Pull, Core & Forearm',
     shortLabel: 'Day A (Pull)',
     targetMinutes: 35,
-    description: 'Strict Pull-Ups, 1-Arm DB Row, Scap Shrugs, Dragon Flags, Hanging Leg Raises, 6-Degree Forearm Armor.',
-    exerciseIds: ['pull-ups', 'single-arm-db-row', 'scapular-shrugs', 'dragon-flag', 'hanging-leg-raise', 'forearm-armor'],
+    description: "Strict Pull-Ups, 1-Arm DB Row, Scap Shrugs, Dragon Flags, Hanging Leg Raises, 6-Degree Forearm Armor, Farmer's Carries.",
+    exerciseIds: ['pull-ups', 'single-arm-db-row', 'scapular-shrugs', 'dragon-flag', 'hanging-leg-raise', 'forearm-armor', 'farmers-carry'],
   },
   dayB: {
     key: 'dayB' as const,

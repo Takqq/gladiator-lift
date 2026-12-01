@@ -966,6 +966,59 @@ def render_overhead_press():
     return save_gif("overhead-press.gif", frames)
 
 
+def render_farmers_carry():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        cyc = 4 * math.pi * u  # 2 smooth loaded stride cycles per 4s loop
+        tens = 0.65 + 0.35 * abs(math.sin(cyc))
+        img, draw = make_base_frame("Farmer's Carry", "MARCH", "Pack scaps down · Tall braced core · Crush round handles", u, tens)
+
+        floor_y = 392
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
+        # Moving floor ground markers to convey forward march
+        for k in range(7):
+            fx = 80 + (((k / 7.0) - u * 2.0) % 1.0) * 600
+            draw.line([(fx, floor_y + 2), (fx + 22, floor_y + 2)], fill=CRIMSON_DIM, width=4)
+
+        bob = abs(math.sin(cyc)) * 6
+        cx = 380
+        hip = (cx, 252 - bob)
+        shoulder = (cx + 4, 158 - bob)
+
+        # Striding legs
+        for idx, phase_off in enumerate((0.0, math.pi)):
+            s = math.sin(cyc + phase_off)
+            c = math.cos(cyc + phase_off)
+            foot_x = cx + s * 62
+            foot_y = floor_y - 6 - max(0.0, c) * 20
+            col = BODY if idx == 0 else BODY_DIM
+            knee = solve_ik_2d(hip, (foot_x, foot_y), 74, 72, flip=-1)
+            draw_limb(draw, hip, knee, 19, col)
+            draw_limb(draw, knee, (foot_x, foot_y), 16, col)
+
+        # Braced torso + glowing upper traps & core
+        core_col = blend_color(BODY, CRIMSON, 0.55)
+        trap_col = blend_color(BODY, CRIMSON_BRIGHT, tens)
+        draw_limb(draw, shoulder, hip, 30, core_col, outline_joint=False)
+        draw.ellipse([shoulder[0] - 20, shoulder[1] - 16, shoulder[0] + 20, shoulder[1] + 16], fill=trap_col)
+        draw_head(draw, (shoulder[0] + 4, shoulder[1] - 28), 20)
+
+        # Loaded straight arms holding heavy farmer's dumbbells/handles at sides
+        hand = (shoulder[0] + 4, shoulder[1] + 114)
+        forearm_col = blend_color(BODY, CRIMSON_BRIGHT, tens)
+        elbow = (shoulder[0] + 4, shoulder[1] + 58)
+        draw_limb(draw, shoulder, elbow, 17, BODY)
+        draw_limb(draw, elbow, hand, 16, forearm_col)
+        draw_dumbbell(draw, hand, angle_deg=0, scale=1.45)
+
+        # Forward march vector
+        draw_arrow(draw, (486, 175), (566, 175), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("farmers-carry.gif", frames)
+
+
 def main():
     jobs = [
         ("pull-ups.gif", render_pull_ups),
@@ -975,6 +1028,7 @@ def main():
         ("dragon-flag.gif", render_dragon_flag),
         ("hanging-leg-raise.gif", render_hanging_leg_raise),
         ("forearm-armor.gif", render_forearm_armor),
+        ("farmers-carry.gif", render_farmers_carry),
         ("incline-db-bench.gif", render_incline_db_bench),
         ("bulgarian-split-squat.gif", render_bulgarian_split_squat),
         ("hamstring-curl.gif", render_hamstring_curl),

@@ -94,10 +94,11 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       const sets: SetEntry[] = Array.from({ length: setsCount }, (_, idx) => {
         const prev = lastLogged?.sets[idx] ?? lastLogged?.sets[0];
         let initialWeight = prev ? prev.weight : 0;
-        if (!prev && ex.scoringType === 'weighted') {
+        if (!prev && (ex.scoringType === 'weighted' || ex.scoringType === 'timed_carry')) {
           if (ex.id === 'forearm-armor') initialWeight = 5;
           else if (ex.id === 'reverse-wrist-curl') initialWeight = 10;
           else if (ex.id === 'face-pulls') initialWeight = 30;
+          else if (ex.id === 'farmers-carry') initialWeight = profile.sexStandard === 'male' ? 50 : 30;
           else initialWeight = profile.sexStandard === 'male' ? 45 : 25;
         }
         return {
@@ -213,7 +214,16 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       return;
     }
     const defaultRepNum = parseInt(ex.defaultReps, 10) || 10;
-    const initWeight = ex.scoringType === 'weighted' ? (profile.sexStandard === 'male' ? 45 : 25) : 0;
+    const initWeight =
+      ex.scoringType === 'weighted' || ex.scoringType === 'timed_carry'
+        ? ex.id === 'farmers-carry'
+          ? profile.sexStandard === 'male'
+            ? 50
+            : 30
+          : profile.sexStandard === 'male'
+            ? 45
+            : 25
+        : 0;
     setDraftExercises((prev) => [
       ...prev,
       {
@@ -581,10 +591,18 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                         ? `+Weight (${profile.unit})`
                         : ex.scoringType === 'reps_only'
                           ? `+Load (${profile.unit})`
-                          : `Weight (${profile.unit})`}
+                          : ex.scoringType === 'timed_carry'
+                            ? `Per Hand (${profile.unit})`
+                            : `Weight (${profile.unit})`}
                     </span>
                   )}
-                  <span>{ex.scoringType === 'completion' ? 'Duration / Reps' : 'Reps'}</span>
+                  <span>
+                    {ex.scoringType === 'completion'
+                      ? 'Duration / Reps'
+                      : ex.scoringType === 'timed_carry'
+                        ? 'Sec'
+                        : 'Reps'}
+                  </span>
                   <span className="col-right">Done</span>
                 </div>
 

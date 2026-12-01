@@ -156,7 +156,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                                     S{idx + 1}:{' '}
                                     {ex?.scoringType === 'completion'
                                       ? `${s.reps}`
-                                      : `${lbsToDisplay(s.weight, profile.unit)}${profile.unit} × ${s.reps}`}
+                                      : ex?.scoringType === 'timed_carry'
+                                        ? `${lbsToDisplay(s.weight, profile.unit)}${profile.unit}/hand × ${s.reps}s`
+                                        : `${lbsToDisplay(s.weight, profile.unit)}${profile.unit} × ${s.reps}`}
                                   </span>
                                 ))}
                               </div>

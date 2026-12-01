@@ -2,7 +2,7 @@ export type WeightUnit = 'lbs' | 'kg';
 export type SexStandard = 'male' | 'female';
 export type ExerciseCategory = 'pull' | 'push' | 'legs' | 'core' | 'forearm' | 'mobility' | 'cardio';
 export type RoutineKey = 'dayA' | 'dayB' | 'mobility' | 'cardio' | 'custom';
-export type ScoringType = 'weighted' | 'bodyweight_plus' | 'reps_only' | 'completion';
+export type ScoringType = 'weighted' | 'bodyweight_plus' | 'reps_only' | 'timed_carry' | 'completion';
 export type NavTab = 'workout' | 'arena' | 'library' | 'history';
 
 export interface RankTier {

@@ -171,9 +171,11 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                       {best
                         ? ex.scoringType === 'reps_only'
                           ? `Best: ${best.bestReps} reps`
-                          : ex.scoringType === 'bodyweight_plus'
-                            ? `Best: BW+${formatWeight(best.bestWeightLbs, profile.unit)} × ${best.bestReps}`
-                            : `Best: ${formatWeight(best.bestWeightLbs, profile.unit)} × ${best.bestReps}`
+                          : ex.scoringType === 'timed_carry'
+                            ? `Best: ${formatWeight(best.bestWeightLbs, profile.unit)}/hand × ${best.bestReps}s`
+                            : ex.scoringType === 'bodyweight_plus'
+                              ? `Best: BW+${formatWeight(best.bestWeightLbs, profile.unit)} × ${best.bestReps}`
+                              : `Best: ${formatWeight(best.bestWeightLbs, profile.unit)} × ${best.bestReps}`
                         : 'Tap for form & rank targets'}
                     </div>
                   </div>
