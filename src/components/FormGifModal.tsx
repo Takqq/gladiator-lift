@@ -102,13 +102,6 @@ export const FormGifModal: React.FC<FormGifModalProps> = ({
             <p>{exercise.climbingTransfer}</p>
           </div>
 
-          {profile.showDigit3Notes && exercise.digit3Note && (
-            <div className="safety-box">
-              <span className="safety-tag">Left Digit III Governance</span>
-              <p>{exercise.digit3Note}</p>
-            </div>
-          )}
-
           {milestoneRows.length > 0 && (
             <div className="standards-block">
               <div className="standards-header">

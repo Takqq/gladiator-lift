@@ -82,7 +82,6 @@ export const EXERCISES: Exercise[] = [
       'Pull shoulder blades down and back without bending your elbows.',
       'Hold 2 seconds at the top, then relax cleanly into a passive hang.',
     ],
-    digit3Note: 'Round bar composite hook grip uses your 5/5 intact FDP. Safe green light.',
     scoringType: 'completion',
   },
   {
@@ -97,18 +96,17 @@ export const EXERCISES: Exercise[] = [
     restSec: 15,
     tempo: 'Slow full ROM',
     targetMuscles: 'Wrist Flexors, Extensors, Forearm Sheath',
-    climbingTransfer: 'Lubricates wrist joint and flexor sheath before gripping iron.',
+    climbingTransfer: 'Lubricates wrist joint and forearm tendons before gripping iron.',
     cues: [
       'Draw slow, maximal circles with your wrists in both directions.',
-      'Transition through gentle open-hand and hook-fist finger glides.',
-      'Keep movement smooth and pain strictly <= 2/10.',
+      'Transition through smooth open-hand and full-fist finger glides.',
+      'Keep wrist and finger movement smooth and controlled.',
     ],
-    digit3Note: 'Skip forced isolated straight-fist squeezes on Left Digit III; glide smoothly into hook/full fist.',
     scoringType: 'completion',
   },
 
   // =========================================================================
-  // BLOCK 2A: DAY A — PULL POWER + ECKERT HOLLOW CORE + FOREARM ARMOR
+  // BLOCK 2A: DAY A - PULL POWER + HOLLOW CORE + FOREARM ARMOR
   // =========================================================================
   {
     id: 'pull-ups',
@@ -128,10 +126,8 @@ export const EXERCISES: Exercise[] = [
       'Pull chest to the round bar and pause 1 full second at the top.',
       'Log added plate weight (enter 0 for strict bodyweight pull-ups).',
     ],
-    digit3Note: 'Round bar = 100% GREEN LIGHT. Wrap all 4 fingers into a composite hook powered by 5/5 FDP.',
     scoringType: 'bodyweight_plus',
     standards: {
-      // Total load (BW + added weight) E1RM / BW
       male: { combatant: 1.0, challenger: 1.15, rival: 1.32, duelist: 1.48, elite: 1.62, gladiator: 1.75, r1Gladiator: 1.95 },
       female: { combatant: 0.78, challenger: 0.92, rival: 1.08, duelist: 1.22, elite: 1.34, gladiator: 1.45, r1Gladiator: 1.62 },
     },
@@ -154,11 +150,9 @@ export const EXERCISES: Exercise[] = [
       'Sweep the dumbbell back toward your hip pocket, not straight up to your chest.',
       'Keep hips square to the floor with zero torso twisting.',
     ],
-    digit3Note: 'Round dumbbell handle is safe. Throw on a lifting strap on heavy top sets if Left Digit III fatigues.',
     scoringType: 'weighted',
     isPerSide: true,
     standards: {
-      // Single dumbbell E1RM / BW
       male: { combatant: 0.25, challenger: 0.36, rival: 0.46, duelist: 0.56, elite: 0.64, gladiator: 0.72, r1Gladiator: 0.85 },
       female: { combatant: 0.16, challenger: 0.24, rival: 0.32, duelist: 0.40, elite: 0.46, gladiator: 0.52, r1Gladiator: 0.62 },
     },
@@ -181,7 +175,6 @@ export const EXERCISES: Exercise[] = [
       'Drive shoulder blades down and back, lifting your chest smoothly upward.',
       'Hold peak scapular contraction for a full 2 seconds every rep.',
     ],
-    digit3Note: 'Round pull-up bar hook grip is 100% safe for 5/5 FDP.',
     scoringType: 'reps_only',
     standards: {
       male: { combatant: 6, challenger: 10, rival: 14, duelist: 18, elite: 22, gladiator: 26, r1Gladiator: 32 },
@@ -230,7 +223,6 @@ export const EXERCISES: Exercise[] = [
       'Tilt your pelvis posteriorly (curl tailbone up) as legs sweep above parallel.',
       'Lower under complete control without letting hips swing backward.',
     ],
-    digit3Note: 'Round bar composite hook grip = green light. Use ab straps if hands are cooked.',
     scoringType: 'reps_only',
     standards: {
       male: { combatant: 5, challenger: 9, rival: 13, duelist: 17, elite: 21, gladiator: 25, r1Gladiator: 32 },
@@ -255,11 +247,9 @@ export const EXERCISES: Exercise[] = [
       'Hold one end of a light 2.5 to 10 lb dumbbell to create a rotational lever.',
       'Perform slow pronation/supination twists followed by radial/ulnar tilts.',
     ],
-    digit3Note: 'Keep light controlled loads (2.5–10 lbs). Stop if 3rd MCP base knuckle exceeds 2/10 pain.',
     scoringType: 'weighted',
     isPerSide: true,
     standards: {
-      // Single lever DB E1RM / BW
       male: { combatant: 0.03, challenger: 0.05, rival: 0.075, duelist: 0.10, elite: 0.125, gladiator: 0.15, r1Gladiator: 0.19 },
       female: { combatant: 0.025, challenger: 0.04, rival: 0.06, duelist: 0.08, elite: 0.10, gladiator: 0.12, r1Gladiator: 0.15 },
     },
@@ -282,18 +272,16 @@ export const EXERCISES: Exercise[] = [
       'Crush round dumbbell or trap-bar handles evenly with zero side-to-side sway.',
       'Log weight PER HAND and carry time in seconds (target 30-45s per set).',
     ],
-    digit3Note: 'Round handles = 100% GREEN LIGHT composite hook for 5/5 FDP. Keep wrists strictly neutral with zero sideways twist on 3rd MCP.',
     scoringType: 'timed_carry',
     isPerSide: true,
     standards: {
-      // Per-hand weight normalized to 30s carry / BW (1.0 = full BW in EACH hand for 30s!)
       male: { combatant: 0.25, challenger: 0.38, rival: 0.50, duelist: 0.62, elite: 0.72, gladiator: 0.82, r1Gladiator: 1.00 },
       female: { combatant: 0.18, challenger: 0.28, rival: 0.38, duelist: 0.48, elite: 0.56, gladiator: 0.64, r1Gladiator: 0.78 },
     },
   },
 
   // =========================================================================
-  // BLOCK 2B: DAY B — ANTAGONIST PUSH + HIGH-STEP LEGS + HEEL-HOOK CHAIN
+  // BLOCK 2B: DAY B - ANTAGONIST PUSH + HIGH-STEP LEGS + HEEL-HOOK CHAIN
   // =========================================================================
   {
     id: 'incline-db-bench',
@@ -313,10 +301,8 @@ export const EXERCISES: Exercise[] = [
       'Lower dumbbells with elbows tucked ~45 degrees to your torso.',
       'Press smoothly to lockout without slamming the weights together.',
     ],
-    digit3Note: 'Stack wrist strictly neutral and drive load through the HEEL of your palm. Zero sideways shear on 3rd MCP.',
     scoringType: 'weighted',
     standards: {
-      // Total combined weight of BOTH dumbbells E1RM / BW
       male: { combatant: 0.50, challenger: 0.72, rival: 0.92, duelist: 1.12, elite: 1.28, gladiator: 1.42, r1Gladiator: 1.62 },
       female: { combatant: 0.30, challenger: 0.44, rival: 0.58, duelist: 0.72, elite: 0.84, gladiator: 0.96, r1Gladiator: 1.12 },
     },
@@ -339,11 +325,9 @@ export const EXERCISES: Exercise[] = [
       'Sink hips down and slightly back while front knee tracks cleanly over toes.',
       'Log total combined dumbbell weight held across both hands.',
     ],
-    digit3Note: 'Use lifting straps on heavy dumbbell pairs if grip or 3rd MCP starts fatiguing.',
     scoringType: 'weighted',
     isPerSide: true,
     standards: {
-      // Total DB weight held (both hands combined) E1RM / BW
       male: { combatant: 0.25, challenger: 0.45, rival: 0.65, duelist: 0.85, elite: 1.02, gladiator: 1.18, r1Gladiator: 1.40 },
       female: { combatant: 0.18, challenger: 0.34, rival: 0.50, duelist: 0.66, elite: 0.80, gladiator: 0.92, r1Gladiator: 1.10 },
     },
@@ -439,7 +423,6 @@ export const EXERCISES: Exercise[] = [
       'Lift the back of your hand smoothly upward, pause 1s, then lower slowly.',
       'Follow immediately with 20 rubber-band finger splays for full antagonist balance.',
     ],
-    digit3Note: 'Keep light DB weight (5–15 lbs). Rubber-band finger splays are safe and therapeutic for extensor balance.',
     scoringType: 'weighted',
     isPerSide: true,
     standards: {
@@ -465,8 +448,8 @@ export const EXERCISES: Exercise[] = [
     targetMuscles: 'Aerobic Capillary System, Glutes, Calves',
     climbingTransfer: 'Builds aerobic recovery bed that flushes forearm pump between boulder burns.',
     cues: [
-      'Set treadmill to 10–12% incline at 3.0–3.5 mph (or steady StairMaster).',
-      'Maintain nasal breathing at Zone 2 heart rate (~130–145 bpm).',
+      'Set treadmill to 10-12% incline at 3.0-3.5 mph (or steady StairMaster).',
+      'Maintain nasal breathing at Zone 2 heart rate (~130-145 bpm).',
       'Keep hands off the handrails for natural athletic stride mechanics.',
     ],
     scoringType: 'completion',
@@ -489,7 +472,6 @@ export const EXERCISES: Exercise[] = [
       'Recover cleanly in reverse: Arms -> Hips -> Slide Knees forward.',
       'Hold steady pace or run 1 min hard / 1 min easy intervals.',
     ],
-    digit3Note: 'Round rower handle = 100% safe composite hook grip for 5/5 FDP.',
     scoringType: 'completion',
   },
 
@@ -514,7 +496,6 @@ export const EXERCISES: Exercise[] = [
       'Lower cleanly until elbows reach 90 degrees with zero shoulder dump.',
       'Log added plate weight (enter 0 for strict bodyweight dips).',
     ],
-    digit3Note: 'Load straight through the heel of your palm with neutral wrists.',
     scoringType: 'bodyweight_plus',
     standards: {
       male: { combatant: 1.0, challenger: 1.18, rival: 1.38, duelist: 1.58, elite: 1.74, gladiator: 1.90, r1Gladiator: 2.15 },
@@ -539,7 +520,6 @@ export const EXERCISES: Exercise[] = [
       'Keep barbell or dumbbells shaved close along your thighs and shins.',
       'Drive hips through sharply once hamstrings hit full tension.',
     ],
-    digit3Note: 'Use lifting straps on heavy RDLs to protect Left Digit III and 3rd MCP from sudden shear.',
     scoringType: 'weighted',
     standards: {
       male: { combatant: 0.75, challenger: 1.05, rival: 1.35, duelist: 1.65, elite: 1.88, gladiator: 2.10, r1Gladiator: 2.40 },
@@ -564,7 +544,6 @@ export const EXERCISES: Exercise[] = [
       'Press straight vertically past your face and finish stacked directly over ears.',
       'Avoid leaning backward through your lower spine.',
     ],
-    digit3Note: 'Keep wrists stacked straight under bar/DBs with zero backward hyperextension.',
     scoringType: 'weighted',
     standards: {
       male: { combatant: 0.40, challenger: 0.55, rival: 0.70, duelist: 0.85, elite: 0.96, gladiator: 1.08, r1Gladiator: 1.25 },

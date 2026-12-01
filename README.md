@@ -4,9 +4,9 @@ Gamified gym and climbing strength tracker with WoW PvP Arena divisions (Unranke
 
 ## Features
 - **WoW PvP Arena Ladder (0 to 2700+ CR):** Unranked, Combatant I/II, Challenger I/II, Rival I/II, Duelist, Elite, Gladiator, and Rank 1 Gladiator with custom angular SVG rank crests.
-- **22 Custom 4-Second Looping Form GIFs:** Offline biomechanical form demonstrations with rep tempo phases and crimson target muscle highlights for Day A, Day B, Mobility, Cardio, and bonus gym lifts.
+- **23 Custom 4-Second Looping Form GIFs:** Offline biomechanical form demonstrations with rep tempo phases and crimson target muscle highlights for Day A, Day B, Mobility, Cardio, Farmer's Carries, and bonus gym lifts.
 - **60-Minute Chop Shop Clock & Automatic Rest Timer:** Tracks the 10m Mobility / 35m Strength / 15m Cardio split with Web Audio rest-complete chimes.
-- **Dual Profile Switcher:** Independent profiles for Kyle (with optional Left Digit III safety cues and 24-Hour Pain Engine check-in) and Wife (with women's bodyweight-calibrated rank targets).
+- **Dual Profile Switcher:** Independent profiles for Kyle and Candice with bodyweight-calibrated rank targets.
 - **Local-First & Installable PWA:** Works offline in the gym with JSON backup export/import.
 
 ## Local Development

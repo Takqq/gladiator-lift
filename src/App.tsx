@@ -179,7 +179,6 @@ export const App: React.FC = () => {
 
         {activeTab === 'library' && (
           <LibraryView
-            profile={activeProfile}
             bests={arena.bests}
             onInspectExercise={setInspectedExercise}
           />

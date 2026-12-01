@@ -132,11 +132,6 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
                   {isOpen && (
                     <div className="history-details">
-                      {typeof sess.painScore === 'number' && (
-                        <div className={`history-pain ${sess.painScore > 2 ? 'is-alert' : ''}`}>
-                          24-Hour Pain Engine Check-In: <strong>{sess.painScore} / 10</strong>
-                        </div>
-                      )}
                       {sess.notes && <p className="history-notes">Notes: {sess.notes}</p>}
 
                       <div className="history-ex-list">
@@ -261,17 +256,6 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             </select>
           </div>
         </div>
-
-        <label className="toggle-row">
-          <input
-            type="checkbox"
-            checked={profile.showDigit3Notes}
-            onChange={(e) => onUpdateProfile(profile.id, { showDigit3Notes: e.target.checked })}
-          />
-          <span>
-            Show Left Digit III safety cues &amp; 24-Hour Pain Engine check-in on this profile
-          </span>
-        </label>
       </section>
 
       {/* JSON Backup / Device Sync */}

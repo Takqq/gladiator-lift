@@ -70,7 +70,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const [restActive, setRestActive] = useState<boolean>(false);
 
   // Finish session state
-  const [painScore, setPainScore] = useState<number>(0);
   const [notes, setNotes] = useState<string>('');
   const [statusError, setStatusError] = useState<string>('');
 
@@ -305,7 +304,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         durationSec: Math.max(60, sessionSec),
         exercises: loggedExercises,
         totalVolumeLbs: liveVolumeLbs,
-        painScore: profile.showDigit3Notes ? painScore : undefined,
         notes: notes.trim() || undefined,
       },
       conquestAward
@@ -317,7 +315,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     setRestActive(false);
     setRestRemaining(0);
     setNotes('');
-    setPainScore(0);
     setDraftExercises(buildDraftForRoutine(routineKey));
   };
 
@@ -574,13 +571,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 </button>
               )}
 
-              {/* Kyle's Left Digit III Clinical Safety Cue */}
-              {profile.showDigit3Notes && ex.digit3Note && (
-                <div className="digit3-inline">
-                  <strong>Left Digit III:</strong> {ex.digit3Note}
-                </div>
-              )}
-
               {/* Set Logger Table */}
               <div className="sets-table">
                 <div className="sets-header">
@@ -754,7 +744,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         })}
       </section>
 
-      {/* Finish Session & Pain Engine Check-in */}
+      {/* Finish Session */}
       <section className="finish-panel">
         <div className="finish-stats">
           <div>
@@ -772,33 +762,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             <strong className="finish-val">{currentOverallCR} CR</strong>
           </div>
         </div>
-
-        {profile.showDigit3Notes && (
-          <div className="pain-engine-box">
-            <div className="pain-header">
-              <label htmlFor="pain-slider" className="subhead">
-                24-Hour Pain Engine Check-In (Left Digit III)
-              </label>
-              <strong className={`pain-badge ${painScore > 2 ? 'is-alert' : ''}`}>
-                {painScore} / 10
-              </strong>
-            </div>
-            <input
-              id="pain-slider"
-              type="range"
-              min={0}
-              max={10}
-              value={painScore}
-              onChange={(e) => setPainScore(parseInt(e.target.value, 10))}
-              className="pain-slider"
-            />
-            <p className={`pain-note ${painScore > 2 ? 'is-alert' : ''}`}>
-              {painScore <= 2
-                ? 'Inside Law 1 threshold (<= 2/10). Confirm return to 0/10 within 2 hours.'
-                : 'ALERT: Pain exceeds Law 1 ceiling (<= 2/10). Use lifting straps or drop load next session.'}
-            </p>
-          </div>
-        )}
 
         <div className="notes-field">
           <label htmlFor="session-notes" className="meta-label">

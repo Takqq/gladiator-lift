@@ -10,7 +10,6 @@ export const DEFAULT_PROFILES: Profile[] = [
     bodyweightLbs: 175,
     unit: 'lbs',
     sexStandard: 'male',
-    showDigit3Notes: true,
     conquestXP: 0,
   },
   {
@@ -20,7 +19,6 @@ export const DEFAULT_PROFILES: Profile[] = [
     bodyweightLbs: 135,
     unit: 'lbs',
     sexStandard: 'female',
-    showDigit3Notes: false,
     conquestXP: 0,
   },
 ];

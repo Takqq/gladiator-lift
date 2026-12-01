@@ -1,11 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Exercise, ExerciseBest, Profile } from '../types';
+import { Exercise, ExerciseBest } from '../types';
 import { EXERCISES, getGifUrl } from '../data/exercises';
 import { getRankForCR } from '../data/ranks';
 import { RankCrest } from './RankCrest';
 
 interface LibraryViewProps {
-  profile: Profile;
   bests: Record<string, ExerciseBest>;
   onInspectExercise: (exercise: Exercise) => void;
 }
@@ -22,7 +21,6 @@ const FILTER_OPTIONS: Array<{ key: GroupFilter; label: string }> = [
 ];
 
 export const LibraryView: React.FC<LibraryViewProps> = ({
-  profile,
   bests,
   onInspectExercise,
 }) => {
@@ -129,9 +127,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     {isRanked && <RankCrest rank={exRank} size={34} />}
                   </div>
                   <p className="codex-transfer">{ex.climbingTransfer}</p>
-                  {profile.showDigit3Notes && ex.digit3Note && (
-                    <p className="codex-digit3">Left Digit III: {ex.digit3Note}</p>
-                  )}
                   <div className="codex-foot">
                     <span className="codex-tempo">{ex.tempo}</span>
                     <button

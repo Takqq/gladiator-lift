@@ -45,7 +45,6 @@ export interface Exercise {
   targetMuscles: string;
   climbingTransfer: string;
   cues: string[];
-  digit3Note?: string;
   scoringType: ScoringType;
   isPerSide?: boolean;
   standards?: {
@@ -78,7 +77,6 @@ export interface WorkoutSession {
   durationSec: number;
   exercises: LoggedExercise[];
   totalVolumeLbs: number;
-  painScore?: number; // 0-10 optional 24-Hour Pain Engine check-in
   notes?: string;
   crBefore: number;
   crAfter: number;
@@ -91,7 +89,6 @@ export interface Profile {
   bodyweightLbs: number;
   unit: WeightUnit;
   sexStandard: SexStandard;
-  showDigit3Notes: boolean;
   conquestXP: number;
 }
 

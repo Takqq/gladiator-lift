@@ -786,19 +786,6 @@ img {
   color: var(--text-secondary);
 }
 
-.digit3-inline {
-  padding: 8px 11px;
-  background: rgba(217, 38, 56, 0.08);
-  border: 1px solid var(--crimson-deep);
-  border-radius: var(--r-xs);
-  font-size: 13px;
-  color: #e6ccd0;
-}
-
-.digit3-inline strong {
-  color: var(--crimson-bright);
-}
-
 /* Set Rows */
 .sets-table {
   display: flex;
@@ -1403,12 +1390,6 @@ img {
   margin: 0;
   font-size: 13px;
   color: var(--text-secondary);
-}
-
-.codex-digit3 {
-  margin: 0;
-  font-size: 12px;
-  color: #f0b7bd;
 }
 
 .codex-foot {
