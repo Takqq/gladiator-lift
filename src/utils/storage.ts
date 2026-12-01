@@ -15,7 +15,7 @@ export const DEFAULT_PROFILES: Profile[] = [
   },
   {
     id: 'partner',
-    name: 'Wife',
+    name: 'Candice',
     roleLabel: 'Chop Shop Partner',
     bodyweightLbs: 135,
     unit: 'lbs',
@@ -41,13 +41,16 @@ export function loadAppState(): AppState {
     if (!Array.isArray(parsed.profiles) || parsed.profiles.length === 0) {
       return createInitialState();
     }
+    const migratedProfiles = parsed.profiles.map((p) =>
+      p.id === 'partner' && p.name === 'Wife' ? { ...p, name: 'Candice' } : p
+    );
     return {
       activeProfileId:
         typeof parsed.activeProfileId === 'string' &&
-        parsed.profiles.some((p) => p.id === parsed.activeProfileId)
+        migratedProfiles.some((p) => p.id === parsed.activeProfileId)
           ? parsed.activeProfileId
-          : parsed.profiles[0].id,
-      profiles: parsed.profiles,
+          : migratedProfiles[0].id,
+      profiles: migratedProfiles,
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
     };
   } catch {

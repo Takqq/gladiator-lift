@@ -808,7 +808,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             id="session-notes"
             type="text"
             className="text-input"
-            placeholder="e.g. Felt strong on pull-ups, 12% incline walk with wife"
+            placeholder="e.g. Felt strong on pull-ups, 12% incline walk with Candice"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
