@@ -18,7 +18,7 @@ import {
   formatWeight,
   lbsToDisplay,
 } from '../utils/scoring';
-import { playRestCompleteTone } from '../utils/storage';
+import { playLiftRankUpChime, playRestCompleteTone } from '../utils/storage';
 import { RankCrest } from './RankCrest';
 
 interface WorkoutViewProps {
@@ -69,6 +69,13 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const [restRemaining, setRestRemaining] = useState<number>(0);
   const [restActive, setRestActive] = useState<boolean>(false);
 
+  // Mid-workout Lift Rank-Up Toast
+  const [liftRankToast, setLiftRankToast] = useState<{
+    exerciseName: string;
+    rankId: string;
+    cr: number;
+  } | null>(null);
+
   // Finish session state
   const [notes, setNotes] = useState<string>('');
   const [statusError, setStatusError] = useState<string>('');
@@ -117,6 +124,13 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     setStatusError('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routineKey, profile.id]);
+
+  // Auto-dismiss lift rank-up toast after 3.4s
+  useEffect(() => {
+    if (!liftRankToast) return;
+    const t = window.setTimeout(() => setLiftRankToast(null), 3400);
+    return () => window.clearTimeout(t);
+  }, [liftRankToast]);
 
   // Session stopwatch ticker
   useEffect(() => {
@@ -167,6 +181,24 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       if (triggerRestSec && triggerRestSec > 0) {
         setRestRemaining(triggerRestSec);
         setRestActive(true);
+      }
+
+      // Check if this completed set just promoted this exercise to a new WoW rank!
+      const targetDraft = draftExercises[exIndex];
+      const ex = targetDraft ? EXERCISE_MAP[targetDraft.exerciseId] : undefined;
+      const targetSet = targetDraft?.sets[setIndex];
+      if (ex && targetSet && ex.scoringType !== 'completion') {
+        const w = patch.weight ?? targetSet.weight;
+        const r = patch.reps ?? targetSet.reps;
+        const e1rm = computeSetE1RMLbs(ex, w, r, profile.bodyweightLbs);
+        const newCR = computeExerciseCR(ex, e1rm, profile);
+        const prevBestCR = bests[ex.id]?.cr ?? 0;
+        const prevRank = getRankForCR(prevBestCR);
+        const newRank = getRankForCR(newCR);
+        if (newRank.tierIndex > prevRank.tierIndex) {
+          playLiftRankUpChime();
+          setLiftRankToast({ exerciseName: ex.shortName, rankId: newRank.id, cr: newCR });
+        }
       }
     }
     setStatusError('');
@@ -327,6 +359,26 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   return (
     <div className="view-stack">
+      {liftRankToast && (
+        <div className="rank-toast" role="status" aria-live="polite">
+          <RankCrest rank={getRankForCR(liftRankToast.cr)} size={38} />
+          <div className="rank-toast-copy">
+            <span className="rank-toast-kicker">LIFT RANK UP</span>
+            <strong>
+              {liftRankToast.exerciseName}: {getRankForCR(liftRankToast.cr).name} ({liftRankToast.cr} CR)
+            </strong>
+          </div>
+          <button
+            type="button"
+            className="btn-icon-subtle"
+            aria-label="Dismiss notification"
+            onClick={() => setLiftRankToast(null)}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* 60-Minute Chop Shop Clock & Rest Timer Bar */}
       <section className="clock-strip" aria-label="Session timer and routine controls">
         <div className="clock-main">

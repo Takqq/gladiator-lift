@@ -1,5 +1,5 @@
 import React from 'react';
-import { CategorySummary, Exercise, ExerciseBest, Profile } from '../types';
+import { CategorySummary, Exercise, ExerciseBest, Profile, RankTier } from '../types';
 import { EXERCISES } from '../data/exercises';
 import { WOW_RANK_TIERS, getNextRank, getRankForCR } from '../data/ranks';
 import { formatWeight } from '../utils/scoring';
@@ -14,6 +14,7 @@ interface ArenaViewProps {
   totalVolumeLbs: number;
   onInspectExercise: (exercise: Exercise) => void;
   onJumpToWorkout: () => void;
+  onPreviewPromotion: (targetRank: RankTier) => void;
 }
 
 export const ArenaView: React.FC<ArenaViewProps> = ({
@@ -25,6 +26,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   totalVolumeLbs,
   onInspectExercise,
   onJumpToWorkout,
+  onPreviewPromotion,
 }) => {
   const rank = getRankForCR(overallCR);
   const nextRank = getNextRank(rank);
@@ -197,7 +199,8 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
         <div className="section-head">
           <h2 className="section-title">WoW PvP Division Ladder</h2>
           <p className="section-sub">
-            Every tier from Unranked Initiate to Rank 1 Gladiator (2700+ CR).
+            Every tier from Unranked Initiate to Rank 1 Gladiator (2700+ CR). Tap any tier to
+            preview its rank-up animation.
           </p>
         </div>
 
@@ -206,9 +209,12 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             const isCurrent = tier.id === rank.id;
             const isUnlocked = overallCR >= tier.minCR && overallCR > 0;
             return (
-              <div
+              <button
                 key={tier.id}
-                className={`ladder-row ${isCurrent ? 'is-current' : ''} ${isUnlocked ? 'is-unlocked' : ''}`}
+                type="button"
+                className={`ladder-row ladder-btn ${isCurrent ? 'is-current' : ''} ${isUnlocked ? 'is-unlocked' : ''}`}
+                disabled={tier.tierIndex === 0}
+                onClick={() => onPreviewPromotion(tier)}
               >
                 <div className="ladder-left">
                   <RankCrest rank={tier} size={34} />
@@ -220,10 +226,13 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                     <div className="ladder-title">{tier.title}</div>
                   </div>
                 </div>
-                <div className="ladder-cr">
-                  {tier.tierIndex === 10 ? `${tier.minCR}+ CR` : `${tier.minCR} – ${tier.maxCR} CR`}
+                <div className="ladder-right">
+                  <span className="ladder-cr">
+                    {tier.tierIndex === 10 ? `${tier.minCR}+ CR` : `${tier.minCR} - ${tier.maxCR} CR`}
+                  </span>
+                  {tier.tierIndex > 0 && <span className="ladder-preview-hint">Preview</span>}
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

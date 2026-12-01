@@ -125,3 +125,82 @@ export function playRestCompleteTone(): void {
     // Audio blocked before user interaction
   }
 }
+
+/** Synthesized WoW Arena horn & anvil impact chord for rank promotions */
+export function playPromotionFanfare(highTier: boolean): void {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    // Stage 1: Heavy sub-bass anvil thud at impact (0.62s)
+    const hitTime = now + 0.62;
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(118, hitTime);
+    sub.frequency.exponentialRampToValueAtTime(38, hitTime + 0.35);
+    subGain.gain.setValueAtTime(0.001, hitTime);
+    subGain.gain.linearRampToValueAtTime(0.32, hitTime + 0.015);
+    subGain.gain.exponentialRampToValueAtTime(0.001, hitTime + 0.45);
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(hitTime);
+    sub.stop(hitTime + 0.48);
+
+    // Stage 2: Arena brass power fifth + octave chord
+    const notes = highTier
+      ? [146.83, 220.0, 293.66, 369.99, 440.0] // D major heroic horn stack for Duelist+
+      : [146.83, 220.0, 293.66, 329.63]; // D5 power chord for Combatant/Challenger/Rival
+
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, hitTime + idx * 0.035);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(600, hitTime + idx * 0.035);
+      filter.frequency.exponentialRampToValueAtTime(2200, hitTime + idx * 0.035 + 0.14);
+      filter.frequency.exponentialRampToValueAtTime(750, hitTime + 1.35);
+
+      gain.gain.setValueAtTime(0.001, hitTime + idx * 0.035);
+      gain.gain.linearRampToValueAtTime(0.075, hitTime + idx * 0.035 + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, hitTime + 1.45);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(hitTime + idx * 0.035);
+      osc.stop(hitTime + 1.5);
+    });
+  } catch {
+    // Audio blocked before user interaction
+  }
+}
+
+/** Crisp short steel chime when a single lift crosses a new rank mid-workout */
+export function playLiftRankUpChime(): void {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    [440, 554.37, 659.25].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+      gain.gain.linearRampToValueAtTime(0.14, now + idx * 0.08 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.32);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.08);
+      osc.stop(now + idx * 0.08 + 0.35);
+    });
+  } catch {
+    // Audio blocked before user interaction
+  }
+}

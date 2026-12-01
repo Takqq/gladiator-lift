@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AppState, Exercise, NavTab, Profile, WorkoutSession } from './types';
+import { AppState, Exercise, NavTab, Profile, RankTier, WorkoutSession } from './types';
 import { loadAppState, saveAppState } from './utils/storage';
 import { computeArenaSummary } from './utils/scoring';
-import { getRankForCR } from './data/ranks';
+import { WOW_RANK_TIERS, getRankForCR } from './data/ranks';
 import { RankCrest } from './components/RankCrest';
 import { WorkoutView } from './components/WorkoutView';
 import { ArenaView } from './components/ArenaView';
@@ -104,6 +104,25 @@ export const App: React.FC = () => {
     }));
   };
 
+  const handlePreviewPromotion = (targetRank: RankTier) => {
+    const prevIdx = Math.max(0, targetRank.tierIndex - 1);
+    const rankBefore = WOW_RANK_TIERS[prevIdx];
+    const crBefore = Math.max(0, targetRank.minCR - 64);
+    const crAfter = targetRank.minCR + 18;
+    setSessionSummary({
+      routineLabel: 'Arena Promotion Preview',
+      crBefore,
+      crAfter,
+      rankBefore,
+      rankAfter: targetRank,
+      promoted: true,
+      totalVolumeLbs: 0,
+      conquestAward: 0,
+      completedSets: 0,
+      isPreview: true,
+    });
+  };
+
   return (
     <div className="app-shell">
       {/* Compact Sticky Top Forge Header */}
@@ -174,6 +193,7 @@ export const App: React.FC = () => {
             totalVolumeLbs={arena.totalVolumeLbs}
             onInspectExercise={setInspectedExercise}
             onJumpToWorkout={() => setActiveTab('workout')}
+            onPreviewPromotion={handlePreviewPromotion}
           />
         )}
 
