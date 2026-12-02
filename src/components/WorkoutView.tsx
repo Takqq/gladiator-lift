@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Exercise,
   ExerciseBest,
+  ExerciseCategory,
   LoggedExercise,
   Profile,
   RoutineKey,
@@ -40,6 +41,26 @@ interface DraftExercise {
   sets: SetEntry[];
 }
 
+const CATEGORY_ORDER: ExerciseCategory[] = [
+  'pull',
+  'push',
+  'legs',
+  'core',
+  'forearm',
+  'mobility',
+  'cardio',
+];
+
+const CATEGORY_LABELS: Record<ExerciseCategory, string> = {
+  pull: 'Pull',
+  push: 'Push',
+  legs: 'Legs',
+  core: 'Core',
+  forearm: 'Forearm',
+  mobility: 'Mobility',
+  cardio: 'Cardio',
+};
+
 function makeUid(): string {
   return Math.random().toString(36).slice(2, 10);
 }
@@ -64,6 +85,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const [draftExercises, setDraftExercises] = useState<DraftExercise[]>([]);
   const [showInlineGifs, setShowInlineGifs] = useState<boolean>(true);
   const [showAddLift, setShowAddLift] = useState<boolean>(false);
+  const [addLiftFilter, setAddLiftFilter] = useState<ExerciseCategory | 'all'>('all');
 
   // 60-minute Chop Shop Session Clock
   const [sessionSec, setSessionSec] = useState<number>(0);
@@ -563,22 +585,59 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 Close
               </button>
             </div>
+
+            <div className="add-lift-filters" role="tablist" aria-label="Filter lifts by category">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={addLiftFilter === 'all'}
+                className={`cat-chip ${addLiftFilter === 'all' ? 'is-active' : ''}`}
+                onClick={() => setAddLiftFilter('all')}
+              >
+                All ({EXERCISES.length})
+              </button>
+              {CATEGORY_ORDER.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  aria-selected={addLiftFilter === cat}
+                  className={`cat-chip cat-${cat} ${addLiftFilter === cat ? 'is-active' : ''}`}
+                  onClick={() => setAddLiftFilter(cat)}
+                >
+                  <span className="cat-pip" aria-hidden="true" />
+                  <span>{CATEGORY_LABELS[cat]}</span>
+                </button>
+              ))}
+            </div>
+
             <div className="add-lift-grid">
-              {EXERCISES.map((ex) => {
-                const alreadyIn = draftExercises.some((d) => d.exerciseId === ex.id);
-                return (
-                  <button
-                    key={ex.id}
-                    type="button"
-                    className={`add-lift-option ${alreadyIn ? 'is-added' : ''}`}
-                    disabled={alreadyIn}
-                    onClick={() => addCustomExercise(ex.id)}
-                  >
-                    <span>{ex.shortName}</span>
-                    <span className="meta-small">{alreadyIn ? 'In Session' : ex.category}</span>
-                  </button>
-                );
-              })}
+              {[...EXERCISES]
+                .sort(
+                  (a, b) =>
+                    CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)
+                )
+                .filter((ex) => addLiftFilter === 'all' || ex.category === addLiftFilter)
+                .map((ex) => {
+                  const alreadyIn = draftExercises.some((d) => d.exerciseId === ex.id);
+                  return (
+                    <button
+                      key={ex.id}
+                      type="button"
+                      className={`add-lift-option cat-${ex.category} ${alreadyIn ? 'is-added' : ''}`}
+                      disabled={alreadyIn}
+                      onClick={() => addCustomExercise(ex.id)}
+                    >
+                      <span className="add-lift-name">{ex.shortName}</span>
+                      <span className="add-lift-cat-row">
+                        <span className="cat-pip" aria-hidden="true" />
+                        <span className="add-lift-cat-text">
+                          {alreadyIn ? 'In Session' : CATEGORY_LABELS[ex.category]}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
             </div>
           </div>
         )}

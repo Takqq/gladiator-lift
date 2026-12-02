@@ -25,6 +25,15 @@
   --ok-text: #7ee2a8;
   --ok-border: #2f7d53;
 
+  /* Muted Tactical Category Accents (All >= 5.0:1 on #1E2128, low saturation) */
+  --cat-pull: #7aa7d6;
+  --cat-push: #e06c78;
+  --cat-legs: #c7b26b;
+  --cat-core: #d99b66;
+  --cat-forearm: #a994c9;
+  --cat-mobility: #78b892;
+  --cat-cardio: #6eb5ba;
+
   /* Typography Families */
   --font-display: 'Barlow Condensed', system-ui, -apple-system, sans-serif;
   --font-body: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;

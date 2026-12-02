@@ -623,33 +623,101 @@ img {
   font-size: 14px;
 }
 
+.add-lift-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.cat-chip {
+  min-height: 36px;
+  padding: 0 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-xs);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cat-chip.is-active {
+  background: var(--bg-elevated);
+  border-color: var(--cat-color, var(--crimson));
+  color: var(--text-primary);
+}
+
+.cat-pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--cat-color, var(--text-muted));
+  flex-shrink: 0;
+}
+
+/* Muted category color scoping */
+.cat-pull { --cat-color: var(--cat-pull); }
+.cat-push { --cat-color: var(--cat-push); }
+.cat-legs { --cat-color: var(--cat-legs); }
+.cat-core { --cat-color: var(--cat-core); }
+.cat-forearm { --cat-color: var(--cat-forearm); }
+.cat-mobility { --cat-color: var(--cat-mobility); }
+.cat-cardio { --cat-color: var(--cat-cardio); }
+
 .add-lift-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
   gap: 8px;
 }
 
 .add-lift-option {
-  min-height: 46px;
+  min-height: 50px;
   padding: 8px 10px;
   background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid color-mix(in srgb, var(--cat-color, var(--border-subtle)) 32%, var(--border-subtle));
   border-radius: var(--r-sm);
   text-align: left;
   display: flex;
   flex-direction: column;
   justify-content: center;
+  gap: 3px;
   font-size: 13px;
   font-weight: 600;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .add-lift-option:hover:not(:disabled) {
-  border-color: var(--crimson);
+  border-color: var(--cat-color, var(--crimson));
+  background: color-mix(in srgb, var(--cat-color, var(--crimson)) 10%, var(--bg-elevated));
+}
+
+.add-lift-name {
+  color: var(--text-primary);
+}
+
+.add-lift-cat-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.add-lift-cat-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cat-color, var(--text-secondary));
 }
 
 .add-lift-option.is-added {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
+  border-color: var(--border-subtle);
+}
+
+.add-lift-option.is-added .add-lift-cat-text {
+  color: var(--text-secondary);
 }
 
 /* =========================================================================
