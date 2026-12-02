@@ -1947,16 +1947,22 @@ img {
   gap: 14px;
 }
 
+.modal-body > * {
+  flex-shrink: 0;
+}
+
 .gif-stage {
   background: #13151a;
   border: 1px solid var(--border-strong);
   border-radius: var(--r-sm);
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .gif-media {
   width: 100%;
-  aspect-ratio: 380 / 240;
+  height: auto;
+  max-height: 360px;
   object-fit: contain;
 }
 
