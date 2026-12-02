@@ -763,6 +763,187 @@ img {
   color: var(--crimson-bright);
 }
 
+.btn-mini.is-on {
+  border-color: var(--cat-mobility);
+  color: var(--cat-mobility);
+  background: rgba(120, 184, 146, 0.12);
+}
+
+/* 1-Tap Timed Set Launch Button (only on stretches, carries & cardio) */
+.btn-timed-launch {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  background: rgba(217, 38, 56, 0.1);
+  border: 1px solid var(--crimson-deep);
+  border-radius: var(--r-sm);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.96rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-timed-launch:hover,
+.btn-timed-launch.is-active {
+  background: var(--crimson-wash);
+  border-color: var(--crimson);
+}
+
+.timed-launch-icon {
+  color: var(--crimson-bright);
+  font-size: 13px;
+}
+
+/* Hands-Free Active Set Timer Dock (Big readable floor-view timer above mobile nav) */
+.set-timer-dock {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom, 0px) + 8px);
+  z-index: 42;
+  padding: 12px 14px;
+  background: rgba(16, 18, 23, 0.97);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--crimson);
+  border-top: 3px solid var(--crimson);
+  border-radius: var(--r-md);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.set-timer-dock.is-prep {
+  border-color: var(--cat-core);
+  border-top-color: var(--cat-core);
+}
+
+.set-timer-dock.is-final-5 {
+  border-color: var(--crimson-bright);
+  box-shadow: 0 0 0 2px rgba(244, 78, 94, 0.28), 0 12px 34px rgba(0, 0, 0, 0.82);
+}
+
+.set-timer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.set-timer-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.set-timer-phase {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--crimson-wash);
+  border: 1px solid var(--crimson-deep);
+  color: var(--crimson-bright);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.set-timer-dock.is-prep .set-timer-phase {
+  background: rgba(217, 155, 102, 0.16);
+  border-color: rgba(217, 155, 102, 0.5);
+  color: var(--cat-core);
+}
+
+.set-timer-name {
+  font-size: 13px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.set-timer-cancel {
+  min-width: 34px;
+  min-height: 32px;
+  padding: 0 8px;
+}
+
+.set-timer-toggles {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.set-timer-toggles .btn-mini {
+  min-height: 34px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.set-timer-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.set-timer-readout {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 2.35rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  letter-spacing: 0.02em;
+}
+
+.set-timer-dock.is-prep .set-timer-readout {
+  color: var(--cat-core);
+}
+
+.set-timer-dock.is-final-5 .set-timer-readout {
+  color: var(--crimson-bright);
+}
+
+.set-timer-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.set-timer-bar {
+  height: 5px;
+  background: var(--bg-input);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.set-timer-bar-fill {
+  height: 100%;
+  background: var(--crimson);
+  transition: width 0.2s linear;
+}
+
+.set-timer-actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+}
+
+.set-timer-log-btn {
+  min-height: 42px;
+}
+
 /* Strength Day A/B Switcher & Compact Single-Row Utility Strip */
 .routine-bar {
   display: flex;
@@ -2880,11 +3061,13 @@ img {
     padding: 28px 24px 48px;
   }
 
-  .rest-dock {
+  .rest-dock,
+  .set-timer-dock {
     left: auto;
     right: 24px;
     bottom: 24px;
-    min-width: 320px;
+    min-width: 340px;
+    max-width: 400px;
   }
 
   .exercise-head {

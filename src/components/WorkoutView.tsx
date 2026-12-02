@@ -27,7 +27,13 @@ import {
   loadWorkoutDraft,
   playLiftRankUpChime,
   playRestCompleteTone,
+  playTimerDoneChime,
+  playTimerGoTone,
+  playTimerMilestoneChime,
+  playTimerPip,
   saveWorkoutDraft,
+  speakTimerCue,
+  unlockAudio,
 } from '../utils/storage';
 import { RankCrest } from './RankCrest';
 
@@ -46,6 +52,51 @@ interface WorkoutViewProps {
 }
 
 const ALL_BLOCK_KEYS: BlockDraftKey[] = ['mobility', 'dayA', 'dayB', 'cardio'];
+const VOICE_PREF_KEY = 'gladiator_lift_timer_voice_v1';
+
+interface TimedConfig {
+  defaultMode: 'countdown' | 'stopwatch';
+  unit: 'sec' | 'min';
+  prepSec: number;
+}
+
+interface ActiveSetTimer {
+  blockKey: BlockDraftKey;
+  exIndex: number;
+  setIndex: number;
+  exerciseId: string;
+  exerciseName: string;
+  mode: 'countdown' | 'stopwatch';
+  unit: 'sec' | 'min';
+  targetSec: number;
+  prepSec: number;
+  startedAtMs: number;
+  pausedAtMs: number | null;
+  pausedAccumMs: number;
+  restSec: number;
+}
+
+function getTimedConfig(ex: Exercise): TimedConfig | null {
+  if (ex.scoringType === 'timed_carry') {
+    return { defaultMode: 'stopwatch', unit: 'sec', prepSec: 3 };
+  }
+  if (/\b\d+\s*s\b/i.test(ex.defaultReps) || /^\d+s/i.test(ex.defaultReps)) {
+    return { defaultMode: 'countdown', unit: 'sec', prepSec: 3 };
+  }
+  if (/\b\d+\s*min\b/i.test(ex.defaultReps)) {
+    return { defaultMode: 'countdown', unit: 'min', prepSec: 0 };
+  }
+  return null;
+}
+
+function loadVoicePref(): boolean {
+  try {
+    const raw = localStorage.getItem(VOICE_PREF_KEY);
+    return raw === null ? true : raw === '1';
+  } catch {
+    return true;
+  }
+}
 
 const CATEGORY_ORDER: ExerciseCategory[] = [
   'pull',
@@ -204,6 +255,11 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     cr: number;
   } | null>(null);
 
+  // Hands-free Active Set Timer (for Stretches, Farmer's Carries & Cardio)
+  const [activeSetTimer, setActiveSetTimer] = useState<ActiveSetTimer | null>(null);
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => loadVoicePref());
+  const lastCueKeyRef = useRef<string>('');
+
   const [statusError, setStatusError] = useState<string>('');
 
   // Load independent saved draft when switching profiles (Kyle <-> Candice)
@@ -275,16 +331,282 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     return () => window.clearTimeout(t);
   }, [liftRankToast]);
 
-  // Wall-clock accurate ticker for 60-min session stopwatch + rest countdown (Spotify / sleep proof!)
+  // Wall-clock accurate ticker for 60-min session stopwatch + rest countdown + active set timer
   const sessionRunning = workoutDraft.clockStartedAtMs !== null;
   const hasActiveRest = workoutDraft.restEndsAtMs !== null;
+  const hasRunningSetTimer = activeSetTimer !== null && activeSetTimer.pausedAtMs === null;
 
   useEffect(() => {
-    if (!sessionRunning && !hasActiveRest) return;
+    if (!sessionRunning && !hasActiveRest && !hasRunningSetTimer) return;
     setNowMs(Date.now());
-    const t = window.setInterval(() => setNowMs(Date.now()), 500);
+    const t = window.setInterval(() => setNowMs(Date.now()), hasRunningSetTimer ? 200 : 500);
     return () => window.clearInterval(t);
-  }, [sessionRunning, hasActiveRest]);
+  }, [sessionRunning, hasActiveRest, hasRunningSetTimer]);
+
+  // Keep phone screen awake while a hands-free stretch/carry timer is running
+  useEffect(() => {
+    if (!hasRunningSetTimer) return;
+    let sentinel: { release: () => Promise<void> } | null = null;
+    const nav = navigator as unknown as {
+      wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+    };
+    nav.wakeLock
+      ?.request('screen')
+      .then((s) => {
+        sentinel = s;
+      })
+      .catch(() => {});
+    return () => {
+      sentinel?.release().catch(() => {});
+    };
+  }, [hasRunningSetTimer]);
+
+  const toggleVoice = () => {
+    setVoiceEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(VOICE_PREF_KEY, next ? '1' : '0');
+      } catch {}
+      return next;
+    });
+  };
+
+  // Compute live Active Set Timer metrics from wall-clock timestamps
+  const setTimerState = useMemo(() => {
+    if (!activeSetTimer) return null;
+    const effectiveNow = activeSetTimer.pausedAtMs ?? nowMs;
+    const totalMs = Math.max(0, effectiveNow - activeSetTimer.startedAtMs - activeSetTimer.pausedAccumMs);
+    const totalSecFloat = totalMs / 1000;
+    const inPrep = totalSecFloat < activeSetTimer.prepSec;
+    const prepRem = inPrep ? Math.ceil(activeSetTimer.prepSec - totalSecFloat) : 0;
+    const workSecFloat = Math.max(0, totalSecFloat - activeSetTimer.prepSec);
+    const workElapsedSec = Math.floor(workSecFloat);
+    const workRemSec = Math.max(0, Math.ceil(activeSetTimer.targetSec - workSecFloat));
+    const progressPct =
+      activeSetTimer.targetSec > 0
+        ? Math.min(100, (workSecFloat / activeSetTimer.targetSec) * 100)
+        : 0;
+    return {
+      inPrep,
+      prepRem,
+      workElapsedSec,
+      workRemSec,
+      progressPct,
+      isPaused: activeSetTimer.pausedAtMs !== null,
+    };
+  }, [activeSetTimer, nowMs]);
+
+  const startTimedSet = (exIdx: number, ex: Exercise, timed: TimedConfig) => {
+    unlockAudio();
+    const blockList = workoutDraft.blocks[workoutDraft.activeBlock];
+    const draft = blockList[exIdx];
+    if (!draft) return;
+
+    // Pick first unchecked set (or Set 1 if all are already checked)
+    const firstOpen = draft.sets.findIndex((s) => !s.completed);
+    const setIdx = firstOpen >= 0 ? firstOpen : 0;
+    const targetVal = draft.sets[setIdx]?.reps || (timed.unit === 'min' ? 15 : 30);
+    const targetSec = timed.unit === 'min' ? targetVal * 60 : targetVal;
+    const now = Date.now();
+
+    lastCueKeyRef.current = '';
+    setNowMs(now);
+
+    // Start 60-min session clock automatically if not running yet & clear any stale rest timer
+    setWorkoutDraft((prev) => ({
+      ...prev,
+      clockStartedAtMs: prev.clockStartedAtMs ?? now,
+      restEndsAtMs: null,
+      updatedAtMs: now,
+    }));
+
+    setActiveSetTimer({
+      blockKey: workoutDraft.activeBlock,
+      exIndex: exIdx,
+      setIndex: setIdx,
+      exerciseId: ex.id,
+      exerciseName: ex.shortName,
+      mode: timed.defaultMode,
+      unit: timed.unit,
+      targetSec,
+      prepSec: timed.prepSec,
+      startedAtMs: now,
+      pausedAtMs: null,
+      pausedAccumMs: 0,
+      restSec: ex.restSec,
+    });
+
+    if (timed.prepSec > 0) {
+      playTimerPip(false);
+      if (voiceEnabled) speakTimerCue(`Get ready. ${timed.prepSec}`);
+      lastCueKeyRef.current = `prep-${timed.prepSec}`;
+    } else {
+      playTimerGoTone();
+      if (voiceEnabled) speakTimerCue('Go');
+      lastCueKeyRef.current = 'go';
+    }
+  };
+
+  const completeTimedSet = (timer: ActiveSetTimer, loggedSec: number, autoCompleted: boolean) => {
+    const loggedValue =
+      timer.unit === 'min' ? Math.max(1, Math.round(loggedSec / 60)) : Math.max(1, loggedSec);
+
+    const now = Date.now();
+    setNowMs(now);
+    setActiveSetTimer(null);
+
+    const ex = EXERCISE_MAP[timer.exerciseId];
+    const blockList = workoutDraft.blocks[timer.blockKey];
+    const targetDraft = blockList?.[timer.exIndex];
+    const targetSet = targetDraft?.sets[timer.setIndex];
+
+    // Write exact duration into that set & mark complete
+    setWorkoutDraft((prev) => {
+      const list = prev.blocks[timer.blockKey];
+      const nextList = list.map((item, ei) => {
+        if (ei !== timer.exIndex) return item;
+        return {
+          ...item,
+          sets: item.sets.map((s, si) =>
+            si === timer.setIndex ? { ...s, reps: loggedValue, completed: true } : s
+          ),
+        };
+      });
+
+      return {
+        ...prev,
+        blocks: {
+          ...prev.blocks,
+          [timer.blockKey]: nextList,
+        },
+        clockStartedAtMs: prev.clockStartedAtMs ?? now,
+        restEndsAtMs: timer.restSec > 0 ? now + timer.restSec * 1000 : prev.restEndsAtMs,
+        updatedAtMs: now,
+      };
+    });
+
+    if (autoCompleted) {
+      playTimerDoneChime();
+      if (voiceEnabled) {
+        const spokenUnit = timer.unit === 'min' ? `${loggedValue} minutes` : `${loggedValue} seconds`;
+        speakTimerCue(`${spokenUnit}. Done!`);
+      }
+    } else {
+      playTimerMilestoneChime();
+      if (voiceEnabled) {
+        const spokenUnit = timer.unit === 'min' ? `${loggedValue} minutes` : `${loggedValue} seconds`;
+        speakTimerCue(`Logged ${spokenUnit}`);
+      }
+    }
+
+    // Check Arena Rank-Up if this was a ranked timed exercise (Farmer's Carries!)
+    if (ex && targetSet && ex.scoringType !== 'completion') {
+      const e1rm = computeSetE1RMLbs(ex, targetSet.weight, loggedValue, profile.bodyweightLbs);
+      const newCR = computeExerciseCR(ex, e1rm, profile);
+      const prevBestCR = bests[ex.id]?.cr ?? 0;
+      const prevRank = getRankForCR(prevBestCR);
+      const newRank = getRankForCR(newCR);
+      if (newRank.tierIndex > prevRank.tierIndex) {
+        playLiftRankUpChime();
+        setLiftRankToast({ exerciseName: ex.shortName, rankId: newRank.id, cr: newCR });
+      }
+    }
+  };
+
+  // Drive hands-free audio cues (3-2-1 prep, GO, 5-4-3-2-1 finish, 30s/45s/60s carry milestones, auto-complete)
+  useEffect(() => {
+    if (!activeSetTimer || !setTimerState || setTimerState.isPaused) return;
+
+    if (setTimerState.inPrep) {
+      const key = `prep-${setTimerState.prepRem}`;
+      if (lastCueKeyRef.current !== key) {
+        lastCueKeyRef.current = key;
+        playTimerPip(false);
+        if (voiceEnabled) speakTimerCue(String(setTimerState.prepRem));
+      }
+      return;
+    }
+
+    // Transition out of prep -> GO!
+    if (activeSetTimer.prepSec > 0 && lastCueKeyRef.current.startsWith('prep-')) {
+      lastCueKeyRef.current = 'go';
+      playTimerGoTone();
+      if (voiceEnabled) speakTimerCue('Go!');
+      return;
+    }
+
+    if (activeSetTimer.mode === 'countdown') {
+      // Countdown completed -> auto-log & celebrate!
+      if (setTimerState.workRemSec <= 0) {
+        const doneKey = 'done';
+        if (lastCueKeyRef.current !== doneKey) {
+          lastCueKeyRef.current = doneKey;
+          completeTimedSet(activeSetTimer, activeSetTimer.targetSec, true);
+        }
+        return;
+      }
+
+      // Halfway callout for longer timers (>= 60s, e.g., 15m cardio)
+      if (
+        activeSetTimer.targetSec >= 60 &&
+        setTimerState.workRemSec === Math.floor(activeSetTimer.targetSec / 2)
+      ) {
+        const halfKey = 'halfway';
+        if (lastCueKeyRef.current !== halfKey) {
+          lastCueKeyRef.current = halfKey;
+          playTimerMilestoneChime();
+          if (voiceEnabled) speakTimerCue('Halfway');
+        }
+      }
+
+      // Final 5-4-3-2-1 countdown pips & voice!
+      if (setTimerState.workRemSec <= 5 && setTimerState.workRemSec >= 1) {
+        const cdKey = `cd-${setTimerState.workRemSec}`;
+        if (lastCueKeyRef.current !== cdKey) {
+          lastCueKeyRef.current = cdKey;
+          playTimerPip(true);
+          if (voiceEnabled) speakTimerCue(String(setTimerState.workRemSec));
+        }
+      }
+    } else {
+      // Stopwatch mode (Farmer's Carries): call out target (30s) and every 15s milestone after (45s, 60s, 75s...)
+      const el = setTimerState.workElapsedSec;
+      const isMilestone =
+        el > 0 &&
+        (el === activeSetTimer.targetSec || (el >= 30 && el % 15 === 0));
+      if (isMilestone) {
+        const msKey = `ms-${el}`;
+        if (lastCueKeyRef.current !== msKey) {
+          lastCueKeyRef.current = msKey;
+          playTimerMilestoneChime();
+          if (voiceEnabled) speakTimerCue(`${el} seconds`);
+        }
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSetTimer, setTimerState, voiceEnabled]);
+
+  const togglePauseSetTimer = () => {
+    const now = Date.now();
+    setNowMs(now);
+    setActiveSetTimer((prev) => {
+      if (!prev) return null;
+      if (prev.pausedAtMs !== null) {
+        return {
+          ...prev,
+          pausedAccumMs: prev.pausedAccumMs + (now - prev.pausedAtMs),
+          pausedAtMs: null,
+        };
+      }
+      return { ...prev, pausedAtMs: now };
+    });
+  };
+
+  const toggleSetTimerMode = () => {
+    setActiveSetTimer((prev) =>
+      prev ? { ...prev, mode: prev.mode === 'countdown' ? 'stopwatch' : 'countdown' } : null
+    );
+  };
 
   const sessionSec =
     workoutDraft.clockBaseSec +
@@ -827,8 +1149,118 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         </div>
       </section>
 
+      {/* Hands-Free Active Set Timer Dock (Stretches 30s, Farmer's Carries Stopwatch, Cardio 15m) */}
+      {activeSetTimer && setTimerState && (
+        <div
+          className={`set-timer-dock ${setTimerState.inPrep ? 'is-prep' : ''} ${
+            !setTimerState.inPrep &&
+            activeSetTimer.mode === 'countdown' &&
+            setTimerState.workRemSec <= 5
+              ? 'is-final-5'
+              : ''
+          }`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="set-timer-top">
+            <div className="set-timer-title-wrap">
+              <span className="set-timer-phase">
+                {setTimerState.inPrep
+                  ? 'GET READY'
+                  : activeSetTimer.mode === 'stopwatch'
+                    ? 'CARRY'
+                    : 'HOLD'}
+              </span>
+              <strong className="set-timer-name">
+                {activeSetTimer.exerciseName} · Set {activeSetTimer.setIndex + 1}
+              </strong>
+            </div>
+            <button
+              type="button"
+              className="btn-mini set-timer-cancel"
+              aria-label="Cancel timer"
+              onClick={() => setActiveSetTimer(null)}
+            >
+              ✕
+            </button>
+          </div>
+
+          <div className="set-timer-mid">
+            <div>
+              <div className="set-timer-readout">
+                {setTimerState.inPrep
+                  ? `00:0${setTimerState.prepRem}`
+                  : activeSetTimer.mode === 'countdown'
+                    ? formatClock(setTimerState.workRemSec)
+                    : formatClock(setTimerState.workElapsedSec)}
+              </div>
+              <div className="set-timer-sub">
+                {setTimerState.inPrep
+                  ? 'Get into position...'
+                  : activeSetTimer.mode === 'countdown'
+                    ? `Target ${formatClock(activeSetTimer.targetSec)} · Auto-logs at 0:00`
+                    : `Target ${formatClock(activeSetTimer.targetSec)}+ · 30s / 45s / 60s cues`}
+              </div>
+            </div>
+            <div className="set-timer-toggles">
+              <button
+                type="button"
+                className={`btn-mini ${voiceEnabled ? 'is-on' : ''}`}
+                onClick={toggleVoice}
+                aria-label="Toggle spoken voice cues"
+              >
+                {voiceEnabled ? 'Voice: On' : 'Beeps'}
+              </button>
+              <button
+                type="button"
+                className="btn-mini"
+                onClick={toggleSetTimerMode}
+                title="Switch between Countdown and Count-Up Stopwatch"
+              >
+                {activeSetTimer.mode === 'countdown' ? 'Countdown' : 'Stopwatch'}
+              </button>
+            </div>
+          </div>
+
+          <div className="set-timer-bar" aria-hidden="true">
+            <div
+              className="set-timer-bar-fill"
+              style={{ width: `${setTimerState.inPrep ? 0 : setTimerState.progressPct}%` }}
+            />
+          </div>
+
+          <div className="set-timer-actions">
+            <button type="button" className="btn-secondary" onClick={togglePauseSetTimer}>
+              {setTimerState.isPaused ? 'Resume' : 'Pause'}
+            </button>
+            <button
+              type="button"
+              className="btn-primary set-timer-log-btn"
+              onClick={() =>
+                completeTimedSet(
+                  activeSetTimer,
+                  Math.max(
+                    1,
+                    activeSetTimer.mode === 'stopwatch'
+                      ? setTimerState.workElapsedSec
+                      : Math.max(1, setTimerState.workElapsedSec || activeSetTimer.targetSec)
+                  ),
+                  false
+                )
+              }
+            >
+              {setTimerState.inPrep
+                ? 'Log Target Now'
+                : activeSetTimer.unit === 'min'
+                  ? `Stop & Log ${Math.max(1, Math.round(setTimerState.workElapsedSec / 60))}m`
+                  : `Stop & Log ${Math.max(1, setTimerState.workElapsedSec)}s`}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Floating Thumb-Zone Rest Timer Dock (stays visible while scrolling down exercises) */}
-      {(hasActiveRest || restRemaining > 0) && (
+      {!activeSetTimer && (hasActiveRest || restRemaining > 0) && (
         <div className="rest-dock" role="status" aria-live="polite">
           <div className="rest-info">
             <span className="rest-label">Rest</span>
@@ -1077,6 +1509,36 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   </button>
                 </div>
               )}
+
+              {/* Hands-Free 1-Tap Set Timer Bar (ONLY on timed stretches, carries & cardio) */}
+              {(() => {
+                const timed = getTimedConfig(ex);
+                if (!timed) return null;
+                const firstOpen = draft.sets.findIndex((s) => !s.completed);
+                const nextSetIdx = firstOpen >= 0 ? firstOpen : 0;
+                const targetVal = draft.sets[nextSetIdx]?.reps || (timed.unit === 'min' ? 15 : 30);
+                const isRunningThis = activeSetTimer?.exerciseId === ex.id;
+                return (
+                  <button
+                    type="button"
+                    className={`btn-timed-launch ${isRunningThis ? 'is-active' : ''}`}
+                    onClick={() => startTimedSet(exIdx, ex, timed)}
+                  >
+                    <span className="timed-launch-icon" aria-hidden="true">
+                      ▶
+                    </span>
+                    <span>
+                      {isRunningThis
+                        ? `Restart Set ${nextSetIdx + 1} Timer`
+                        : timed.defaultMode === 'stopwatch'
+                          ? `Start Set ${nextSetIdx + 1} Carry Timer (${targetVal}s+ · 3s prep)`
+                          : timed.unit === 'min'
+                            ? `Start ${targetVal}-Min Timer`
+                            : `Start Set ${nextSetIdx + 1} Hold (${targetVal}s · 3s prep)`}
+                    </span>
+                  </button>
+                );
+              })()}
 
               {/* Set Logger Table */}
               <div className="sets-table">

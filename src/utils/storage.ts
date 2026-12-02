@@ -187,12 +187,158 @@ export function parseImportedState(raw: string): AppState | null {
   }
 }
 
+let sharedAudioCtx: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+/** Call synchronously inside a tap handler so mobile browsers allow hands-free delayed timer beeps */
+export function unlockAudio(): void {
+  getAudioContext();
+}
+
+export function triggerHaptic(pattern: number | number[]): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Haptics unavailable
+  }
+}
+
+/** Crisp single countdown pip (low pitch for 3-2-1 / 5-4-3-2-1, brighter for warnings) */
+export function playTimerPip(bright = false): void {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(bright ? 784 : 523.25, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.22, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  } catch {
+    // Ignore audio errors
+  }
+}
+
+/** Sharp ascending double-pip for GO! after 3s prep */
+export function playTimerGoTone(): void {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [659.25, 987.77].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+      gain.gain.linearRampToValueAtTime(0.24, now + idx * 0.08 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.08);
+      osc.stop(now + idx * 0.08 + 0.2);
+    });
+    triggerHaptic(70);
+  } catch {
+    // Ignore audio errors
+  }
+}
+
+/** Distinct double chime for carry milestones (30s, 45s, 60s...) */
+export function playTimerMilestoneChime(): void {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [587.33, 880].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+      gain.gain.linearRampToValueAtTime(0.24, now + idx * 0.11 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.11);
+      osc.stop(now + idx * 0.11 + 0.24);
+    });
+    triggerHaptic([80, 50, 80]);
+  } catch {
+    // Ignore audio errors
+  }
+}
+
+/** Bold 3-note finish chord + vibrate when a timed stretch/cardio countdown completes */
+export function playTimerDoneChime(): void {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [587.33, 739.99, 1174.66].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.1);
+      gain.gain.linearRampToValueAtTime(0.26, now + idx * 0.1 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.34);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.1);
+      osc.stop(now + idx * 0.1 + 0.36);
+    });
+    triggerHaptic([120, 60, 220]);
+  } catch {
+    // Ignore audio errors
+  }
+}
+
+/** Hands-free spoken cue (ducks background music briefly like GPS nav) */
+export function speakTimerCue(text: string): void {
+  try {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.rate = 1.08;
+    utter.pitch = 1.0;
+    utter.volume = 1.0;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // Speech synthesis unsupported or blocked
+  }
+}
+
 /** Play a clean, subtle two-tone gym rest-timer chime via Web Audio API */
 export function playRestCompleteTone(): void {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = getAudioContext();
+    if (!ctx) return;
     const now = ctx.currentTime;
     [587.33, 880].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
@@ -207,6 +353,7 @@ export function playRestCompleteTone(): void {
       osc.start(now + idx * 0.14);
       osc.stop(now + idx * 0.14 + 0.24);
     });
+    triggerHaptic([90, 50, 90]);
   } catch {
     // Audio blocked before user interaction
   }
