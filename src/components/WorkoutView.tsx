@@ -120,8 +120,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const getStarterWeight = (ex: Exercise): number => {
     if (ex.scoringType !== 'weighted' && ex.scoringType !== 'timed_carry') return 0;
     const isFemale = profile.sexStandard === 'female';
-    if (ex.id === 'forearm-armor') return isFemale ? 3 : 5;
-    if (ex.id === 'reverse-wrist-curl') return isFemale ? 5 : 10;
+    if (ex.id === 'forearm-armor') return isFemale ? 4 : 6;
+    if (ex.id === 'reverse-wrist-curl') return isFemale ? 4 : 8;
     if (ex.id === 'face-pulls') return isFemale ? 20 : 30;
     if (ex.id === 'farmers-carry') return isFemale ? 25 : 50;
     if (ex.id === 'lat-pulldown') return isFemale ? 50 : 85;
@@ -452,7 +452,13 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const stepAmountLbs = profile.unit === 'kg' ? displayToLbs(2.5, 'kg') : 5;
+  const getWeightStepLbs = (ex: Exercise): number => {
+    const isMicroDb = ex.id === 'forearm-armor' || ex.id === 'reverse-wrist-curl';
+    if (isMicroDb) {
+      return profile.unit === 'kg' ? displayToLbs(0.5, 'kg') : 1;
+    }
+    return profile.unit === 'kg' ? displayToLbs(2.5, 'kg') : 5;
+  };
 
   return (
     <div className="view-stack">
@@ -874,6 +880,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
                 {draft.sets.map((set, sIdx) => {
                   const displayW = lbsToDisplay(set.weight, profile.unit);
+                  const stepLbs = getWeightStepLbs(ex);
+                  const isMicroDb = ex.id === 'forearm-armor' || ex.id === 'reverse-wrist-curl';
                   const setE1RM = computeSetE1RMLbs(ex, set.weight, set.reps, profile.bodyweightLbs);
                   const setCR = computeExerciseCR(ex, setE1RM, profile);
                   const setRank = getRankForCR(setCR);
@@ -897,7 +905,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                             aria-label="Decrease weight"
                             onClick={() =>
                               updateSet(exIdx, sIdx, {
-                                weight: Math.max(0, set.weight - stepAmountLbs),
+                                weight: Math.max(0, set.weight - stepLbs),
                               })
                             }
                           >
@@ -907,7 +915,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                             type="number"
                             inputMode="decimal"
                             min={0}
-                            step={profile.unit === 'kg' ? 0.5 : 2.5}
+                            step={profile.unit === 'kg' ? 0.5 : isMicroDb ? 1 : 2.5}
                             className="num-input"
                             aria-label={`Set ${sIdx + 1} weight in ${profile.unit}`}
                             value={displayW}
@@ -924,7 +932,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                             aria-label="Increase weight"
                             onClick={() =>
                               updateSet(exIdx, sIdx, {
-                                weight: set.weight + stepAmountLbs,
+                                weight: set.weight + stepLbs,
                               })
                             }
                           >
