@@ -92,8 +92,18 @@ export const GifLightbox: React.FC<GifLightboxProps> = ({
               rel="noopener noreferrer"
               className="btn-primary lightbox-link-btn"
             >
-              Watch Real Video (YouTube)
+              {exercise.secondaryVideo ? 'Watch Twist Video (YouTube)' : 'Watch Real Video (YouTube)'}
             </a>
+            {exercise.secondaryVideo && (
+              <a
+                href={exercise.secondaryVideo.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-secondary lightbox-link-btn"
+              >
+                {exercise.secondaryVideo.label}
+              </a>
+            )}
             {onOpenFullGuide && (
               <button
                 type="button"

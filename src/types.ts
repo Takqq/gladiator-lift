@@ -39,8 +39,8 @@ export interface Exercise {
   category: ExerciseCategory;
   routineGroup: 'dayA' | 'dayB' | 'mobility' | 'cardio' | 'bonus' | 'beginner';
   gifFile: string;
-  videoUrl?: string;
-  videoQuery?: string;
+  videoUrl: string;
+  secondaryVideo?: { label: string; url: string };
   defaultSets: number;
   defaultReps: string;
   restSec: number;

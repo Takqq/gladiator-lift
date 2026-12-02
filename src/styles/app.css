@@ -1455,6 +1455,13 @@ img {
   pointer-events: none;
 }
 
+.gif-video-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .video-inline-link {
   color: var(--crimson-bright);
   font-weight: 600;

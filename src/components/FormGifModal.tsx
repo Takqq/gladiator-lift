@@ -92,14 +92,26 @@ export const FormGifModal: React.FC<FormGifModalProps> = ({
             </button>
             <div className="gif-meta-bar">
               <span>Tempo: {exercise.tempo}</span>
-              <a
-                href={getExerciseVideoUrl(exercise)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="video-inline-link"
-              >
-                Watch Real Video (YouTube)
-              </a>
+              <div className="gif-video-links">
+                <a
+                  href={getExerciseVideoUrl(exercise)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="video-inline-link"
+                >
+                  {exercise.secondaryVideo ? 'Video 1: Twist' : 'Watch Real Video (YouTube)'}
+                </a>
+                {exercise.secondaryVideo && (
+                  <a
+                    href={exercise.secondaryVideo.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="video-inline-link"
+                  >
+                    Video 2: Tilt
+                  </a>
+                )}
+              </div>
             </div>
           </div>
 
