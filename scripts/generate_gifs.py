@@ -1562,6 +1562,168 @@ def render_lat_stretch():
     return save_gif("lat-stretch.gif", frames)
 
 
+def render_cardio_bike():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        cyc = 4 * math.pi * u  # 2 smooth pedal rotations per 4s loop
+        tens = 0.45 + 0.55 * abs(math.sin(cyc))
+        img, draw = make_base_frame("Cardio Bike (Zone 2)", "80-95 RPM", "Neutral spine · Slight knee bend at bottom · Steady cadence", u, tens)
+
+        floor_y = 392
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
+
+        # Stationary bike frame, flywheel, saddle & handlebars
+        crank = (370, 322)
+        flywheel = (510, 316)
+        saddle = (302, 246)
+        bars = (488, 198)
+        draw.line([(260, floor_y - 4), (540, floor_y - 4)], fill=STEEL_DARK, width=10)
+        draw.ellipse([flywheel[0] - 46, flywheel[1] - 46, flywheel[0] + 46, flywheel[1] + 46], fill=STEEL_DARK, outline=STEEL_LIGHT, width=6)
+        # Spinning flywheel spoke
+        sp_ang = cyc * 1.5
+        draw.line([flywheel, (flywheel[0] + 40 * math.cos(sp_ang), flywheel[1] + 40 * math.sin(sp_ang))], fill=CRIMSON, width=5)
+        draw.line([saddle, crank], fill=STEEL_MID, width=8)
+        draw.line([crank, flywheel], fill=STEEL_MID, width=8)
+        draw.line([(488, floor_y - 6), bars], fill=STEEL_MID, width=8)
+        draw.line([(280, 246), (322, 246)], fill=STEEL_LIGHT, width=10)
+
+        hip = (308, 232)
+        shoulder = (394, 152)
+        # Back leg (dim) & front working leg (crimson highlight)
+        for idx, off in enumerate((math.pi, 0.0)):
+            fx = crank[0] + 44 * math.cos(cyc + off)
+            fy = crank[1] + 44 * math.sin(cyc + off)
+            col = blend_color(BODY, CRIMSON, 0.55 + 0.35 * max(0, math.sin(cyc + off))) if idx == 1 else BODY_DIM
+            knee = solve_ik_2d(hip, (fx, fy), 76, 74, flip=-1)
+            draw_limb(draw, hip, knee, 19, col)
+            draw_limb(draw, knee, (fx, fy), 15, col)
+            draw.line([crank, (fx, fy)], fill=STEEL_LIGHT, width=5)
+
+        draw_limb(draw, shoulder, hip, 28, BODY, outline_joint=False)
+        draw_head(draw, (414, 126), 19)
+        draw_limb(draw, shoulder, (444, 184), 15, BODY)
+        draw_limb(draw, (444, 184), bars, 14, BODY)
+
+        frames.append(img)
+    return save_gif("cardio-bike.gif", frames)
+
+
+def render_elliptical():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        cyc = 4 * math.pi * u  # 2 smooth elliptical glides per 4s loop
+        tens = 0.5 + 0.5 * abs(math.sin(cyc))
+        img, draw = make_base_frame("Elliptical Cross-Trainer", "GLIDE", "Tall posture · Push/pull handles · Low-impact aerobic engine", u, tens)
+
+        floor_y = 392
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
+
+        # Elliptical rear flywheel & front upright mast
+        draw.line([(180, floor_y - 4), (570, floor_y - 4)], fill=STEEL_DARK, width=10)
+        draw.ellipse([215, 314, 295, 390], fill=STEEL_DARK, outline=STEEL_LIGHT, width=5)
+        draw.line([(500, floor_y - 6), (528, 170)], fill=STEEL_MID, width=10)
+
+        bob = abs(math.sin(cyc)) * 6
+        hip = (374, 240 - bob)
+        shoulder = (388, 148 - bob)
+
+        # Gliding elliptical pedals & moving arm poles
+        for idx, off in enumerate((math.pi, 0.0)):
+            s = math.sin(cyc + off)
+            c = math.cos(cyc + off)
+            fx = 374 + s * 68
+            fy = 352 + c * 22
+            col = blend_color(BODY, CRIMSON, 0.55) if idx == 1 else BODY_DIM
+            knee = solve_ik_2d(hip, (fx, fy), 72, 70, flip=-1)
+            draw_limb(draw, hip, knee, 18, col)
+            draw_limb(draw, knee, (fx, fy), 15, col)
+            draw.line([(fx - 22, fy + 6), (fx + 22, fy + 6)], fill=STEEL_LIGHT, width=7)
+
+        draw_limb(draw, shoulder, hip, 28, BODY, outline_joint=False)
+        draw_head(draw, (396, 118 - bob), 19)
+
+        # Moving front handle pole synced opposite front leg
+        arm_s = math.sin(cyc + math.pi)
+        handle_top = (476 + arm_s * 38, 180)
+        draw.line([(508, 300), handle_top], fill=CRIMSON_BRIGHT, width=7)
+        elbow = solve_ik_2d(shoulder, handle_top, 56, 54, flip=1)
+        draw_limb(draw, shoulder, elbow, 15, BODY)
+        draw_limb(draw, elbow, handle_top, 13, BODY)
+
+        frames.append(img)
+    return save_gif("elliptical.gif", frames)
+
+
+def render_curved_treadmill():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        cyc = 4 * math.pi * u  # 2 athletic running strides per 4s loop
+        tens = 0.55 + 0.45 * abs(math.sin(cyc))
+        img, draw = make_base_frame("Curved Treadmill Run", "MIDFOOT RUN", "Step forward to speed up · Midfoot strike · Drive arms tall", u, tens)
+
+        floor_y = 392
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
+
+        # Signature curved non-motorized treadmill deck (concave U-curve)
+        curve_pts = []
+        for k in range(17):
+            t = k / 16.0
+            x = lerp(170, 565, t)
+            # Shallow concave parabola lowest at center x=368
+            y = 368 - 44 * ((2 * t - 1) ** 2)
+            curve_pts.append((x, y))
+        draw.line(curve_pts, fill=STEEL_MID, width=16)
+
+        # Animated rubber slats moving backward along curve
+        for k in range(8):
+            frac = ((k / 8.0) - u * 3.0) % 1.0
+            sx = lerp(176, 558, frac)
+            sy = 368 - 44 * ((2 * frac - 1) ** 2)
+            draw.ellipse([sx - 4, sy - 4, sx + 4, sy + 4], fill=CRIMSON)
+
+        # Curved side handrail frame
+        draw.line([(536, 332), (568, 154)], fill=STEEL_DARK, width=10)
+        draw.line([(486, 178), (574, 150)], fill=STEEL_LIGHT, width=8)
+
+        # Forward athletic running lean
+        bob = abs(math.sin(cyc)) * 12
+        hip = (376, 224 - bob)
+        shoulder = (398, 136 - bob)
+
+        for idx, off in enumerate((math.pi, 0.0)):
+            s = math.sin(cyc + off)
+            c = math.cos(cyc + off)
+            fx = 376 + s * 78
+            deck_t = max(0.0, min(1.0, (fx - 170) / 395.0))
+            deck_y = 368 - 44 * ((2 * deck_t - 1) ** 2) - 10
+            lift = max(0.0, c) * 44
+            fy = deck_y - lift
+            col = blend_color(BODY, CRIMSON, 0.7) if idx == 1 else BODY_DIM
+            knee = solve_ik_2d(hip, (fx, fy), 68, 66, flip=-1)
+            draw_limb(draw, hip, knee, 19, col)
+            draw_limb(draw, knee, (fx, fy), 15, col)
+
+        draw_limb(draw, shoulder, hip, 26, BODY, outline_joint=False)
+        draw_head(draw, (408, 108 - bob), 19)
+
+        # Athletic 90 deg running arm pump
+        arm_s = math.sin(cyc + math.pi)
+        elbow = pt_from(shoulder, 46, 95 + arm_s * 42)
+        hand = pt_from(elbow, 42, 12 + arm_s * 34)
+        draw_limb(draw, shoulder, elbow, 14, BODY)
+        draw_limb(draw, elbow, hand, 12, BODY)
+
+        draw_arrow(draw, (452, 114), (528, 114), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("curved-treadmill.gif", frames)
+
+
 def main():
     jobs = [
         ("pull-ups.gif", render_pull_ups),
@@ -1595,6 +1757,9 @@ def main():
         ("wrist-circles.gif", render_wrist_circles),
         ("incline-walk.gif", render_incline_walk),
         ("rowing-machine.gif", render_rowing_machine),
+        ("cardio-bike.gif", render_cardio_bike),
+        ("elliptical.gif", render_elliptical),
+        ("curved-treadmill.gif", render_curved_treadmill),
         ("weighted-dips.gif", render_weighted_dips),
         ("bench-dips.gif", render_bench_dips),
         ("rdl.gif", render_rdl),
