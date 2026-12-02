@@ -27,6 +27,7 @@ interface WorkoutViewProps {
   currentOverallCR: number;
   sessions: WorkoutSession[];
   onInspectExercise: (exercise: Exercise) => void;
+  onToggleTrainingLevel: () => void;
   onCompleteSession: (
     session: Omit<WorkoutSession, 'id' | 'crBefore' | 'crAfter'>,
     conquestAward: number
@@ -54,6 +55,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   currentOverallCR,
   sessions,
   onInspectExercise,
+  onToggleTrainingLevel,
   onCompleteSession,
 }) => {
   const [routineKey, setRoutineKey] = useState<RoutineKey>('dayA');
@@ -80,12 +82,30 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [statusError, setStatusError] = useState<string>('');
 
+  const getStarterWeight = (ex: Exercise): number => {
+    if (ex.scoringType !== 'weighted' && ex.scoringType !== 'timed_carry') return 0;
+    const isFemale = profile.sexStandard === 'female';
+    if (ex.id === 'forearm-armor') return isFemale ? 3 : 5;
+    if (ex.id === 'reverse-wrist-curl') return isFemale ? 5 : 10;
+    if (ex.id === 'face-pulls') return isFemale ? 20 : 30;
+    if (ex.id === 'farmers-carry') return isFemale ? 25 : 50;
+    if (ex.id === 'lat-pulldown') return isFemale ? 50 : 85;
+    if (ex.id === 'cable-scap-pull') return isFemale ? 35 : 55;
+    if (ex.id === 'goblet-split-squat') return isFemale ? 15 : 30;
+    return isFemale ? 25 : 45;
+  };
+
   // Build smart initial draft from last session or exercise defaults
   const buildDraftForRoutine = (key: RoutineKey): DraftExercise[] => {
+    const isBeginner = profile.trainingLevel === 'beginner';
     const ids =
       key === 'custom'
-        ? ['pull-ups', 'incline-db-bench', 'bulgarian-split-squat']
-        : ROUTINE_PRESETS[key].exerciseIds;
+        ? isBeginner
+          ? ['lat-pulldown', 'incline-pushup', 'goblet-split-squat']
+          : ['pull-ups', 'incline-db-bench', 'bulgarian-split-squat']
+        : isBeginner
+          ? ROUTINE_PRESETS[key].beginnerExerciseIds
+          : ROUTINE_PRESETS[key].exerciseIds;
 
     const profileSessions = sessions.filter((s) => s.profileId === profile.id);
 
@@ -99,14 +119,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       const setsCount = ex.defaultSets;
       const sets: SetEntry[] = Array.from({ length: setsCount }, (_, idx) => {
         const prev = lastLogged?.sets[idx] ?? lastLogged?.sets[0];
-        let initialWeight = prev ? prev.weight : 0;
-        if (!prev && (ex.scoringType === 'weighted' || ex.scoringType === 'timed_carry')) {
-          if (ex.id === 'forearm-armor') initialWeight = 5;
-          else if (ex.id === 'reverse-wrist-curl') initialWeight = 10;
-          else if (ex.id === 'face-pulls') initialWeight = 30;
-          else if (ex.id === 'farmers-carry') initialWeight = profile.sexStandard === 'male' ? 50 : 30;
-          else initialWeight = profile.sexStandard === 'male' ? 45 : 25;
-        }
+        const initialWeight = prev ? prev.weight : getStarterWeight(ex);
         return {
           id: makeUid(),
           weight: initialWeight,
@@ -123,7 +136,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     setDraftExercises(buildDraftForRoutine(routineKey));
     setStatusError('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routineKey, profile.id]);
+  }, [routineKey, profile.id, profile.trainingLevel]);
 
   // Auto-dismiss lift rank-up toast after 3.4s
   useEffect(() => {
@@ -272,6 +285,34 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   const removeExercise = (exIndex: number) => {
     setDraftExercises((prev) => prev.filter((_, i) => i !== exIndex));
+  };
+
+  const swapExerciseVariation = (exIndex: number, targetId: string) => {
+    const targetEx = EXERCISE_MAP[targetId];
+    if (!targetEx) return;
+    const profileSessions = sessions.filter((s) => s.profileId === profile.id);
+    const lastLogged = profileSessions
+      .flatMap((s) => s.exercises)
+      .find((le) => le.exerciseId === targetId);
+    const defaultRepNum = parseInt(targetEx.defaultReps, 10) || 10;
+
+    setDraftExercises((prev) =>
+      prev.map((item, idx) => {
+        if (idx !== exIndex) return item;
+        return {
+          exerciseId: targetId,
+          sets: Array.from({ length: targetEx.defaultSets }, (_, sIdx) => {
+            const prevSet = lastLogged?.sets[sIdx] ?? lastLogged?.sets[0];
+            return {
+              id: makeUid(),
+              weight: prevSet ? prevSet.weight : getStarterWeight(targetEx),
+              reps: prevSet ? prevSet.reps : defaultRepNum,
+              completed: false,
+            };
+          }),
+        };
+      })
+    );
   };
 
   const completedSetsCount = useMemo(
@@ -483,9 +524,18 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           <p className="routine-summary">
             {routineKey === 'custom'
               ? 'Custom exercise selection'
-              : ROUTINE_PRESETS[routineKey].description}
+              : profile.trainingLevel === 'beginner'
+                ? ROUTINE_PRESETS[routineKey].beginnerDescription
+                : ROUTINE_PRESETS[routineKey].description}
           </p>
           <div className="toolbar-buttons">
+            <button
+              type="button"
+              className={`btn-secondary ${profile.trainingLevel === 'beginner' ? 'is-running' : ''}`}
+              onClick={onToggleTrainingLevel}
+            >
+              {profile.trainingLevel === 'beginner' ? 'Mode: Beginner' : 'Mode: Standard Rx'}
+            </button>
             <button
               type="button"
               className="btn-ghost"
@@ -563,6 +613,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   <div>
                     <div className="exercise-kicker">
                       <span>{ex.targetMuscles}</span>
+                      {ex.isBeginnerVariation && <span className="beginner-tag">BEGINNER</span>}
                       {isNewPR && <span className="pr-tag">NEW PR</span>}
                     </div>
                     <h3 className="exercise-name">{ex.name}</h3>
@@ -581,6 +632,17 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 </div>
 
                 <div className="exercise-head-actions">
+                  {(ex.beginnerAltId || ex.rxUpgradeId) && (
+                    <button
+                      type="button"
+                      className="btn-swap-var"
+                      onClick={() =>
+                        swapExerciseVariation(exIdx, (ex.beginnerAltId ?? ex.rxUpgradeId)!)
+                      }
+                    >
+                      {ex.beginnerAltId ? 'Beginner Swap' : 'Upgrade to Rx'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn-form-guide"

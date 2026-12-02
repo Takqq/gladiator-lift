@@ -10,6 +10,7 @@ export const DEFAULT_PROFILES: Profile[] = [
     bodyweightLbs: 175,
     unit: 'lbs',
     sexStandard: 'male',
+    trainingLevel: 'standard',
     conquestXP: 0,
   },
   {
@@ -19,6 +20,7 @@ export const DEFAULT_PROFILES: Profile[] = [
     bodyweightLbs: 135,
     unit: 'lbs',
     sexStandard: 'female',
+    trainingLevel: 'beginner',
     conquestXP: 0,
   },
 ];
@@ -39,9 +41,11 @@ export function loadAppState(): AppState {
     if (!Array.isArray(parsed.profiles) || parsed.profiles.length === 0) {
       return createInitialState();
     }
-    const migratedProfiles = parsed.profiles.map((p) =>
-      p.id === 'partner' && p.name === 'Wife' ? { ...p, name: 'Candice' } : p
-    );
+    const migratedProfiles: Profile[] = parsed.profiles.map((p) => ({
+      ...p,
+      name: p.id === 'partner' && p.name === 'Wife' ? 'Candice' : p.name,
+      trainingLevel: p.trainingLevel ?? (p.id === 'partner' ? 'beginner' : 'standard'),
+    }));
     return {
       activeProfileId:
         typeof parsed.activeProfileId === 'string' &&

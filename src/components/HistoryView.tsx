@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { AppState, Profile, SexStandard, WeightUnit, WorkoutSession } from '../types';
+import { AppState, Profile, SexStandard, TrainingLevel, WeightUnit, WorkoutSession } from '../types';
 import { EXERCISE_MAP } from '../data/exercises';
 import { getRankForCR } from '../data/ranks';
 import { displayToLbs, formatWeight, lbsToDisplay } from '../utils/scoring';
@@ -253,6 +253,23 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             >
               <option value="male">Men's BW Standards</option>
               <option value="female">Women's BW Standards</option>
+            </select>
+          </div>
+
+          <div className="field-group">
+            <label htmlFor="prof-level" className="meta-label">
+              Default Workout Level
+            </label>
+            <select
+              id="prof-level"
+              className="text-input"
+              value={profile.trainingLevel}
+              onChange={(e) =>
+                onUpdateProfile(profile.id, { trainingLevel: e.target.value as TrainingLevel })
+              }
+            >
+              <option value="standard">Standard / Climber Rx</option>
+              <option value="beginner">Beginner Variations</option>
             </select>
           </div>
         </div>

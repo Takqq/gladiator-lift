@@ -9,10 +9,11 @@ interface LibraryViewProps {
   onInspectExercise: (exercise: Exercise) => void;
 }
 
-type GroupFilter = 'all' | 'dayA' | 'dayB' | 'mobility' | 'cardio' | 'bonus';
+type GroupFilter = 'all' | 'dayA' | 'dayB' | 'beginner' | 'mobility' | 'cardio' | 'bonus';
 
 const FILTER_OPTIONS: Array<{ key: GroupFilter; label: string }> = [
   { key: 'all', label: `All (${EXERCISES.length})` },
+  { key: 'beginner', label: 'Beginner' },
   { key: 'dayA', label: 'Day A' },
   { key: 'dayB', label: 'Day B' },
   { key: 'mobility', label: 'Mobility' },

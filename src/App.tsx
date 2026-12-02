@@ -179,6 +179,11 @@ export const App: React.FC = () => {
             currentOverallCR={arena.overallCR}
             sessions={state.sessions}
             onInspectExercise={setInspectedExercise}
+            onToggleTrainingLevel={() =>
+              handleUpdateProfile(activeProfile.id, {
+                trainingLevel: activeProfile.trainingLevel === 'beginner' ? 'standard' : 'beginner',
+              })
+            }
             onCompleteSession={handleCompleteSession}
           />
         )}

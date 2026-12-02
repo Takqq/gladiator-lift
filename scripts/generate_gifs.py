@@ -1019,18 +1019,301 @@ def render_farmers_carry():
     return save_gif("farmers-carry.gif", frames)
 
 
+def render_lat_pulldown():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        p, phase, tens = rep_wave(u, 0.34, 0.54)
+        img, draw = make_base_frame("Lat Pulldown", phase, "Drive elbows to ribs · Pull bar to upper chest · 1s squeeze", u, tens)
+
+        floor_y = 396
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
+        # Lat pulldown tower & thigh pad
+        draw.line([(380, 74), (380, 108)], fill=STEEL_MID, width=6)
+        draw.rectangle([332, 312, 428, 334], fill=STEEL_DARK, outline=STEEL_MID, width=3)
+        draw.line([(380, 334), (380, floor_y)], fill=STEEL_DARK, width=10)
+
+        cx = 380
+        shoulder_y = 216
+        hip_y = 304
+        # Bar pulling from overhead (108) down to upper chest (208)
+        bar_y = lerp(108, 206, p)
+        draw.line([(380, 74), (380, bar_y)], fill=CRIMSON, width=4)
+        draw.line([(cx - 110, bar_y), (cx + 110, bar_y)], fill=STEEL_LIGHT, width=9)
+
+        ls, rs = (cx - 38, shoulder_y), (cx + 38, shoulder_y)
+        lh, rh = (cx - 94, bar_y), (cx + 94, bar_y)
+        le = solve_ik_2d(ls, lh, 62, 60, flip=-1)
+        re = solve_ik_2d(rs, rh, 62, 60, flip=1)
+
+        lat_col = blend_color(BODY, CRIMSON, tens)
+        draw.polygon([(cx - 42, shoulder_y), (cx + 42, shoulder_y), (cx + 26, hip_y), (cx - 26, hip_y)], fill=lat_col)
+        draw.polygon([(cx - 28, shoulder_y + 4), (cx + 28, shoulder_y + 4), (cx + 20, hip_y), (cx - 20, hip_y)], fill=BODY)
+        draw_head(draw, (cx, shoulder_y - 26), 20)
+
+        draw_limb(draw, ls, le, 16, BODY)
+        draw_limb(draw, le, lh, 14, BODY)
+        draw_limb(draw, rs, re, 16, BODY)
+        draw_limb(draw, re, rh, 14, BODY)
+
+        # Seated legs
+        draw_limb(draw, (cx - 20, hip_y), (cx - 26, floor_y - 6), 18, BODY_DIM)
+        draw_limb(draw, (cx + 20, hip_y), (cx + 26, floor_y - 6), 18, BODY_DIM)
+
+        draw_arrow(draw, (236, 134), (236, 204), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("lat-pulldown.gif", frames)
+
+
+def render_cable_scap_pull():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        p, phase, tens = rep_wave(u, 0.32, 0.60)
+        img, draw = make_base_frame("Cable Scap Pulldown", phase, "Arms locked straight · Depress shoulder blades · 2s hold", u, tens)
+
+        floor_y = 396
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
+        cx = 380
+        bar_y = lerp(104, 138, p)
+        shoulder_y = lerp(220, 240, p)
+        hip_y = 336
+
+        draw.line([(cx, 74), (cx, bar_y)], fill=CRIMSON, width=4)
+        draw.line([(cx - 98, bar_y), (cx + 98, bar_y)], fill=STEEL_LIGHT, width=9)
+
+        lh, rh = (cx - 74, bar_y), (cx + 74, bar_y)
+        ls, rs = (cx - 46, shoulder_y), (cx + 46, shoulder_y)
+        draw_limb(draw, ls, lh, 17, BODY)
+        draw_limb(draw, rs, rh, 17, BODY)
+
+        draw.polygon([(cx - 48, shoulder_y), (cx + 48, shoulder_y), (cx + 30, hip_y), (cx - 30, hip_y)], fill=BODY)
+        scap_col = blend_color(STEEL_MID, CRIMSON_BRIGHT, tens)
+        shift = lerp(0, 10, p)
+        draw.polygon([(cx - 34 + shift, shoulder_y + 14), (cx - 12 + shift, shoulder_y + 20), (cx - 22 + shift, shoulder_y + 56)], fill=scap_col)
+        draw.polygon([(cx + 34 - shift, shoulder_y + 14), (cx + 12 - shift, shoulder_y + 20), (cx + 22 - shift, shoulder_y + 56)], fill=scap_col)
+        draw_head(draw, (cx, shoulder_y - 26), 21)
+
+        draw_arrow(draw, (244, 198), (244, 256), CRIMSON_BRIGHT, 5)
+        draw_arrow(draw, (516, 198), (516, 256), CRIMSON_BRIGHT, 5)
+        frames.append(img)
+    return save_gif("cable-scap-pull.gif", frames)
+
+
+def render_dead_bug():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        s = math.sin(2 * math.pi * u)
+        ext = abs(s)
+        phase = "EXTEND L/R" if s > 0.15 else ("EXTEND R/L" if s < -0.15 else "BRACE")
+        img, draw = make_base_frame("Dead Bug (Core Brace)", phase, "Glue lower back to floor · Slow opposite arm & leg reach", u, 0.35 + 0.65 * ext)
+
+        floor_y = 358
+        draw.line([(80, floor_y), (680, floor_y)], fill=FLOOR, width=5)
+        # Exercise mat
+        draw.rectangle([140, floor_y - 10, 620, floor_y], fill=STEEL_DARK, outline=STEEL_MID, width=2)
+
+        shoulder = (292, floor_y - 24)
+        hip = (420, floor_y - 24)
+        core_col = blend_color(BODY, CRIMSON, 0.35 + 0.65 * ext)
+        draw_limb(draw, shoulder, hip, 28, core_col, outline_joint=False)
+        draw_head(draw, (248, floor_y - 28), 20)
+
+        # Two alternating sides
+        side_a = max(0.0, s)
+        side_b = max(0.0, -s)
+
+        # Back arm + back leg (dim)
+        arm_b_ang = lerp(-90, -172, side_b)
+        draw_limb(draw, shoulder, pt_from(shoulder, 98, arm_b_ang), 14, BODY_DIM)
+        knee_b = (hip[0] + lerp(10, 86, side_b), hip[1] - lerp(76, 18, side_b))
+        foot_b = (knee_b[0] + lerp(70, 78, side_b), knee_b[1] - lerp(4, -6, side_b))
+        draw_limb(draw, hip, knee_b, 17, BODY_DIM)
+        draw_limb(draw, knee_b, foot_b, 14, BODY_DIM)
+
+        # Front arm + front leg (bright)
+        arm_a_ang = lerp(-90, -172, side_a)
+        draw_limb(draw, shoulder, pt_from(shoulder, 98, arm_a_ang), 16, BODY)
+        knee_a = (hip[0] + lerp(10, 86, side_a), hip[1] - lerp(76, 18, side_a))
+        foot_a = (knee_a[0] + lerp(70, 78, side_a), knee_a[1] - lerp(4, -6, side_a))
+        draw_limb(draw, hip, knee_a, 19, BODY)
+        draw_limb(draw, knee_a, foot_a, 15, BODY)
+
+        draw_arrow(draw, (220, 260), (165, 292), CRIMSON_BRIGHT, 4)
+        draw_arrow(draw, (535, 250), (602, 294), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("dead-bug.gif", frames)
+
+
+def render_lying_knee_tuck():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        p, phase, tens = rep_wave(u, 0.36, 0.56)
+        img, draw = make_base_frame("Bent-Knee Core Tucks", phase, "Curl tailbone off bench · Pull knees to chest · Zero momentum", u, tens)
+
+        floor_y = 390
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
+        # Flat bench
+        draw.rectangle([160, 312, 540, 336], fill=STEEL_DARK, outline=STEEL_MID, width=3)
+        draw.line([(195, 336), (195, floor_y)], fill=STEEL_MID, width=8)
+        draw.line([(505, 336), (505, floor_y)], fill=STEEL_MID, width=8)
+
+        shoulder = (258, 296)
+        hip = (390 - lerp(0, 12, p), 296 - lerp(0, 18, p))
+        core_col = blend_color(BODY, CRIMSON, tens)
+        draw_limb(draw, shoulder, hip, 28, core_col, outline_joint=False)
+        draw_head(draw, (216, 292), 19)
+        draw_limb(draw, shoulder, (182, 316), 14, BODY_DIM)
+
+        # Bent knees tucking smoothly toward chest
+        thigh_ang = lerp(8, -118, p)
+        knee = pt_from(hip, 84, thigh_ang)
+        foot = pt_from(knee, 74, thigh_ang + lerp(42, 108, p))
+        draw_limb(draw, hip, knee, 20, BODY)
+        draw_limb(draw, knee, foot, 16, BODY)
+
+        draw_arrow(draw, (485, 292), (370, 198), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("lying-knee-tuck.gif", frames)
+
+
+def render_incline_pushup():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        p_raw, phase, tens = rep_wave(u, 0.38, 0.54)
+        phase_lbl = "LOWER" if phase == "DRIVE" else ("CHEST PAD" if phase == "HOLD" else "PRESS")
+        img, draw = make_base_frame("Incline Push-Up", phase_lbl, "Straight plank line · Elbows 45 deg · Chest to bench edge", u, tens)
+
+        floor_y = 392
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
+        # Bench on right
+        draw.rectangle([450, 270, 610, 294], fill=STEEL_DARK, outline=STEEL_MID, width=3)
+        draw.line([(472, 294), (472, floor_y)], fill=STEEL_MID, width=8)
+        draw.line([(588, 294), (588, floor_y)], fill=STEEL_MID, width=8)
+
+        foot = (176, floor_y - 6)
+        hand = (474, 268)
+        # Rigid body angle pivots around foot: top (-36 deg) -> bottom (-20 deg)
+        body_ang = -lerp(36, 21, p_raw)
+        hip = pt_from(foot, 152, body_ang)
+        shoulder = pt_from(hip, 134, body_ang)
+        elbow = solve_ik_2d(shoulder, hand, 58, 56, flip=1)
+
+        pec_col = blend_color(BODY, CRIMSON, tens)
+        draw_limb(draw, foot, hip, 19, BODY_DIM)
+        draw_limb(draw, hip, shoulder, 28, pec_col, outline_joint=False)
+        draw_head(draw, pt_from(shoulder, 28, body_ang), 19)
+        draw_limb(draw, shoulder, elbow, 17, pec_col)
+        draw_limb(draw, elbow, hand, 15, BODY)
+
+        draw_arrow(draw, (420, 150), (446, 214), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("incline-pushup.gif", frames)
+
+
+def render_goblet_split_squat():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        depth, phase, tens = rep_wave(u, 0.42, 0.56)
+        phase_lbl = "LOWER" if phase == "DRIVE" else ("BOTTOM" if phase == "HOLD" else "DRIVE UP")
+        img, draw = make_base_frame("Goblet Split Squat", phase_lbl, "Both feet planted on floor · Hold weight at chest · Tall torso", u, tens)
+
+        floor_y = 392
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
+
+        front_foot = (486, floor_y - 6)
+        rear_foot = (276, floor_y - 6)
+        hip = (386, lerp(224, 302, depth))
+        shoulder = (hip[0] + 6, hip[1] - 94)
+
+        rear_knee = solve_ik_2d(hip, rear_foot, 86, 82, flip=1)
+        draw_limb(draw, hip, rear_knee, 18, BODY_DIM)
+        draw_limb(draw, rear_knee, rear_foot, 15, BODY_DIM)
+
+        quad_col = blend_color(BODY, CRIMSON, tens)
+        front_knee = solve_ik_2d(hip, front_foot, 88, 86, flip=-1)
+        draw_limb(draw, hip, front_knee, 22, quad_col)
+        draw_limb(draw, front_knee, front_foot, 17, BODY)
+
+        draw_limb(draw, shoulder, hip, 28, BODY, outline_joint=False)
+        draw_head(draw, (shoulder[0] + 4, shoulder[1] - 28), 20)
+
+        # Goblet dumbbell cradled high at chest
+        hand = (shoulder[0] + 34, shoulder[1] + 24)
+        elbow = (shoulder[0] + 16, shoulder[1] + 48)
+        draw_limb(draw, shoulder, elbow, 15, BODY)
+        draw_limb(draw, elbow, hand, 14, BODY)
+        draw_dumbbell(draw, hand, angle_deg=90, scale=1.15)
+
+        draw_arrow(draw, (568, 306), (568, 214), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("goblet-split-squat.gif", frames)
+
+
+def render_bench_dips():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        depth, phase, tens = rep_wave(u, 0.38, 0.52)
+        phase_lbl = "LOWER" if phase == "DRIVE" else ("90 DEG" if phase == "HOLD" else "PRESS")
+        img, draw = make_base_frame("Bench Dips (Beginner)", phase_lbl, "Knees bent on floor · Hips skim bench · Press to lockout", u, tens)
+
+        floor_y = 392
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
+        # Bench on left
+        draw.rectangle([160, 274, 330, 298], fill=STEEL_DARK, outline=STEEL_MID, width=3)
+        draw.line([(182, 298), (182, floor_y)], fill=STEEL_MID, width=8)
+        draw.line([(308, 298), (308, floor_y)], fill=STEEL_MID, width=8)
+
+        hand = (324, 272)
+        shoulder = (356, lerp(194, 248, depth))
+        hip = (368, shoulder[1] + 74)
+        knee = (454, hip[1] + 6)
+        foot = (470, floor_y - 6)
+        elbow = solve_ik_2d(shoulder, hand, 52, 50, flip=1)
+
+        tri_col = blend_color(BODY, CRIMSON, tens)
+        draw_limb(draw, hip, knee, 20, BODY_DIM)
+        draw_limb(draw, knee, foot, 16, BODY_DIM)
+        draw_limb(draw, shoulder, hip, 28, BODY, outline_joint=False)
+        draw_head(draw, (shoulder[0] + 6, shoulder[1] - 26), 19)
+        draw_limb(draw, shoulder, elbow, 17, tri_col)
+        draw_limb(draw, elbow, hand, 15, BODY)
+
+        draw_arrow(draw, (426, 260), (426, 186), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("bench-dips.gif", frames)
+
+
 def main():
     jobs = [
         ("pull-ups.gif", render_pull_ups),
+        ("lat-pulldown.gif", render_lat_pulldown),
         ("scapular-shrugs.gif", lambda: render_scapular_shrugs("scapular-shrugs.gif", "Scapular Pull-Up Shrug")),
+        ("cable-scap-pull.gif", render_cable_scap_pull),
         ("scap-shrugs-warmup.gif", lambda: render_scapular_shrugs("scap-shrugs-warmup.gif", "Dead-Hang Scap Warmup")),
         ("single-arm-db-row.gif", render_single_arm_db_row),
         ("dragon-flag.gif", render_dragon_flag),
+        ("dead-bug.gif", render_dead_bug),
         ("hanging-leg-raise.gif", render_hanging_leg_raise),
+        ("lying-knee-tuck.gif", render_lying_knee_tuck),
         ("forearm-armor.gif", render_forearm_armor),
         ("farmers-carry.gif", render_farmers_carry),
         ("incline-db-bench.gif", render_incline_db_bench),
+        ("incline-pushup.gif", render_incline_pushup),
         ("bulgarian-split-squat.gif", render_bulgarian_split_squat),
+        ("goblet-split-squat.gif", render_goblet_split_squat),
         ("hamstring-curl.gif", render_hamstring_curl),
         ("face-pulls.gif", render_face_pulls),
         ("external-rotation.gif", render_external_rotation),
@@ -1042,6 +1325,7 @@ def main():
         ("incline-walk.gif", render_incline_walk),
         ("rowing-machine.gif", render_rowing_machine),
         ("weighted-dips.gif", render_weighted_dips),
+        ("bench-dips.gif", render_bench_dips),
         ("rdl.gif", render_rdl),
         ("overhead-press.gif", render_overhead_press),
     ]

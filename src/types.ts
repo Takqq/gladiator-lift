@@ -1,5 +1,6 @@
 export type WeightUnit = 'lbs' | 'kg';
 export type SexStandard = 'male' | 'female';
+export type TrainingLevel = 'standard' | 'beginner';
 export type ExerciseCategory = 'pull' | 'push' | 'legs' | 'core' | 'forearm' | 'mobility' | 'cardio';
 export type RoutineKey = 'dayA' | 'dayB' | 'mobility' | 'cardio' | 'custom';
 export type ScoringType = 'weighted' | 'bodyweight_plus' | 'reps_only' | 'timed_carry' | 'completion';
@@ -36,7 +37,7 @@ export interface Exercise {
   name: string;
   shortName: string;
   category: ExerciseCategory;
-  routineGroup: 'dayA' | 'dayB' | 'mobility' | 'cardio' | 'bonus';
+  routineGroup: 'dayA' | 'dayB' | 'mobility' | 'cardio' | 'bonus' | 'beginner';
   gifFile: string;
   defaultSets: number;
   defaultReps: string;
@@ -47,6 +48,9 @@ export interface Exercise {
   cues: string[];
   scoringType: ScoringType;
   isPerSide?: boolean;
+  isBeginnerVariation?: boolean;
+  beginnerAltId?: string;
+  rxUpgradeId?: string;
   standards?: {
     male: ExerciseStandard;
     female: ExerciseStandard;
@@ -89,6 +93,7 @@ export interface Profile {
   bodyweightLbs: number;
   unit: WeightUnit;
   sexStandard: SexStandard;
+  trainingLevel: TrainingLevel;
   conquestXP: number;
 }
 

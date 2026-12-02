@@ -604,6 +604,7 @@ img {
 .toolbar-buttons {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .add-lift-drawer {
@@ -703,6 +704,35 @@ img {
   padding: 1px 6px;
   border-radius: 2px;
   letter-spacing: 0.05em;
+}
+
+.beginner-tag {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  letter-spacing: 0.05em;
+}
+
+.btn-swap-var {
+  min-height: 44px;
+  padding: 0 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.btn-swap-var:hover {
+  color: var(--text-primary);
+  border-color: var(--text-secondary);
 }
 
 .exercise-name {
