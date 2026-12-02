@@ -351,9 +351,9 @@ export const EXERCISES: Exercise[] = [
     targetMuscles: 'Pronator Teres, Supinator, Radial & Ulnar Deviators',
     climbingTransfer: 'Eckert 6-degree rotational armor prevents medial/lateral elbow tendonitis.',
     cues: [
-      'Pin your elbow at 90 degrees against your ribs or rest forearm flat on a bench.',
-      'Hold one end of a light 2.5 to 10 lb dumbbell to create a rotational lever.',
-      'Perform slow pronation/supination twists followed by radial/ulnar tilts.',
+      'Hold ONE END of a light 2.5 to 10 lb dumbbell like a hammer (heavy end sticking out) with forearm resting flat on a bench or thigh.',
+      'Part 1 (Twist): Rotate wrist like a windshield wiper from palm-down (Pronation) to palm-up (Supination) without moving your elbow.',
+      'Part 2 (Tilt): Hold thumb up with heavy end pointing forward and tilt the weight up and down using ONLY your wrist (Radial/Ulnar deviation).',
     ],
     scoringType: 'weighted',
     isPerSide: true,

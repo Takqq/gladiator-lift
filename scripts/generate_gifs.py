@@ -395,36 +395,114 @@ def render_hanging_leg_raise():
 
 def render_forearm_armor():
     frames = []
-    N = 64
+    N = 72  # 4.5s at 16fps so both panels are super easy to follow
+    font_sub = load_font(17, bold=True)
+    font_tiny = load_font(15, bold=False)
+
     for i in range(N):
         u = i / N
-        # Full smooth pronation <-> supination rotation
-        s = math.sin(2 * math.pi * u)
-        ang = s * 78  # -78 to +78 deg from vertical
-        tens = abs(s)
-        phase = "PRONATE" if s < -0.15 else ("SUPINATE" if s > 0.15 else "CENTER")
-        img, draw = make_base_frame("6-Degree Forearm Armor", phase, "Elbow pinned 90 deg at ribs · Slow controlled lever twists", u, tens)
+        s = math.sin(2 * math.pi * u)  # -1 -> +1 -> -1
+        tens = 0.35 + 0.65 * abs(s)
+        phase = "TWIST & TILT"
+        img, draw = make_base_frame(
+            "6-Degree Forearm (DB Levers)",
+            phase,
+            "Hold ONE end of a light DB like a hammer · Forearm pinned flat",
+            u,
+            tens,
+        )
 
-        # Support bench / thigh pad
-        draw.rectangle([150, 286, 470, 326], fill=STEEL_DARK, outline=STEEL_MID, width=3)
-        # Zoomed forearm resting horizontally
-        forearm_col = blend_color(BODY, CRIMSON, 0.25 + 0.75 * tens)
-        draw_limb(draw, (190, 260), (415, 260), 34, forearm_col, outline_joint=False)
-        # Fist / wrist center
-        wrist = (430, 260)
-        draw.ellipse([wrist[0] - 24, wrist[1] - 24, wrist[0] + 24, wrist[1] + 24], fill=BODY, outline=JOINT, width=3)
+        # Center divider separating Panel 1 (Front View Twist) & Panel 2 (Side View Tilt)
+        mid_x = W // 2
+        draw.line([(mid_x, 66), (mid_x, H - 64)], fill=BORDER, width=2)
 
-        # End-loaded lever dumbbell rotating cleanly around wrist
-        top_end = pt_from(wrist, 118, -90 + ang)
-        bot_end = pt_from(wrist, 38, 90 + ang)
-        draw.line([bot_end, top_end], fill=STEEL_LIGHT, width=10)
-        # Heavy top weight plate
-        rad = math.radians(-90 + ang)
-        px, py = -math.sin(rad) * 24, math.cos(rad) * 24
-        draw.line([(top_end[0] - px, top_end[1] - py), (top_end[0] + px, top_end[1] + py)], fill=CRIMSON_BRIGHT, width=18)
+        # Panel headers
+        draw.text((24, 70), "1. PRONATE / SUPINATE (FRONT VIEW)", fill=CRIMSON_BRIGHT, font=font_sub)
+        draw.text((mid_x + 22, 70), "2. RADIAL / ULNAR TILT (SIDE VIEW)", fill=CRIMSON_BRIGHT, font=font_sub)
 
-        # Arc guide
-        draw.arc([wrist[0] - 135, wrist[1] - 135, wrist[0] + 135, wrist[1] + 135], 195, 345, fill=STEEL_MID, width=3)
+        # ===================================================================
+        # LEFT PANEL: FRONT-ON VIEW LOOKING DOWN FOREARM (HAMMER TWIST)
+        # ===================================================================
+        cx1, cy1 = 190, 294
+        # Bench / thigh support under wrist
+        draw.rectangle([76, cy1 + 26, 304, cy1 + 54], fill=STEEL_DARK, outline=STEEL_MID, width=3)
+        draw.text((130, cy1 + 60), "FOREARM PINNED", fill=TEXT_SEC, font=font_tiny)
+
+        # Rotation arc guide above fist (-75 deg to +75 deg)
+        draw.arc([cx1 - 124, cy1 - 124, cx1 + 124, cy1 + 124], 195, 345, fill=STEEL_MID, width=3)
+        # Curved direction indicator labels
+        draw.text((42, 168), "PALM", fill=TEXT_SEC, font=font_tiny)
+        draw.text((42, 186), "DOWN", fill=TEXT_SEC, font=font_tiny)
+        draw.text((294, 168), "PALM", fill=TEXT_SEC, font=font_tiny)
+        draw.text((294, 186), "UP", fill=TEXT_SEC, font=font_tiny)
+
+        # End-loaded DB handle sticking UP out of fist, rotating like a windshield wiper
+        twist_ang = s * 74  # -74 deg left (pronate) to +74 deg right (supinate)
+        top_bell = pt_from((cx1, cy1), 112, -90 + twist_ang)
+        bot_cap = pt_from((cx1, cy1), 28, 90 + twist_ang)
+        draw.line([bot_cap, top_bell], fill=STEEL_LIGHT, width=10)
+
+        # Top heavy dumbbell head (big crimson bell) vs small bottom cap
+        rad1 = math.radians(-90 + twist_ang)
+        px1, py1 = -math.sin(rad1) * 26, math.cos(rad1) * 26
+        draw.line([(top_bell[0] - px1, top_bell[1] - py1), (top_bell[0] + px1, top_bell[1] + py1)], fill=CRIMSON_BRIGHT, width=22)
+        # Small bottom bell (showing you hold the bottom end!)
+        px1s, py1s = -math.sin(rad1) * 14, math.cos(rad1) * 14
+        draw.line([(bot_cap[0] - px1s, bot_cap[1] - py1s), (bot_cap[0] + px1s, bot_cap[1] + py1s)], fill=STEEL_MID, width=12)
+
+        # Front-on fist gripping bottom of handle + thumb notch showing roll
+        fist_col = blend_color(BODY, CRIMSON, 0.2 + 0.45 * abs(s))
+        draw.ellipse([cx1 - 26, cy1 - 26, cx1 + 26, cy1 + 26], fill=fist_col, outline=JOINT, width=3)
+        # Knuckle stripe rotating with hand so twist is unmistakable
+        k1 = pt_from((cx1, cy1), 18, twist_ang)
+        k2 = pt_from((cx1, cy1), 18, twist_ang + 180)
+        draw.line([k1, k2], fill=JOINT, width=5)
+
+        twist_lbl = "PRONATE (IN)" if s < -0.2 else ("SUPINATE (OUT)" if s > 0.2 else "NEUTRAL")
+        draw.text((126, 112), twist_lbl, fill=TEXT_PRI, font=font_sub)
+
+        # ===================================================================
+        # RIGHT PANEL: SIDE VIEW OF FOREARM ON BENCH (HAMMER CHOP UP/DOWN)
+        # ===================================================================
+        elbow_x, wrist_x, arm_y = mid_x + 48, mid_x + 196, 286
+        # Bench pad under forearm
+        draw.rectangle([mid_x + 30, arm_y + 20, wrist_x + 10, arm_y + 52], fill=STEEL_DARK, outline=STEEL_MID, width=3)
+        draw.text((mid_x + 56, arm_y + 58), "ELBOW & ARM FLAT", fill=TEXT_SEC, font=font_tiny)
+
+        # Forearm resting horizontally (muscles highlight crimson on upward tilt)
+        tilt_p = 0.5 + 0.5 * s  # 0 (down) -> 1 (up)
+        forearm_col = blend_color(BODY, CRIMSON, 0.25 + 0.65 * tilt_p)
+        draw_limb(draw, (elbow_x, arm_y), (wrist_x, arm_y), 32, forearm_col, outline_joint=False)
+
+        # Lever dumbbell extending FORWARD out of fist, tilting UP (-52 deg) <-> DOWN (+28 deg)
+        lever_ang = lerp(28, -54, tilt_p)
+        wrist_pt = (wrist_x, arm_y)
+        front_bell = pt_from(wrist_pt, 118, lever_ang)
+        rear_cap = pt_from(wrist_pt, 24, lever_ang + 180)
+
+        # Vertical hammer chop arc guide
+        draw.arc([wrist_x - 128, arm_y - 128, wrist_x + 128, arm_y + 128], 300, 38, fill=STEEL_MID, width=3)
+        draw.line([rear_cap, front_bell], fill=STEEL_LIGHT, width=10)
+
+        # Big heavy front bell + small rear end
+        rad2 = math.radians(lever_ang)
+        px2, py2 = -math.sin(rad2) * 26, math.cos(rad2) * 26
+        draw.line([(front_bell[0] - px2, front_bell[1] - py2), (front_bell[0] + px2, front_bell[1] + py2)], fill=CRIMSON_BRIGHT, width=22)
+        px2s, py2s = -math.sin(rad2) * 13, math.cos(rad2) * 13
+        draw.line([(rear_cap[0] - px2s, rear_cap[1] - py2s), (rear_cap[0] + px2s, rear_cap[1] + py2s)], fill=STEEL_MID, width=12)
+
+        # Fist gripping near rear end (thumb on top)
+        draw.ellipse([wrist_x - 22, arm_y - 22, wrist_x + 22, arm_y + 22], fill=BODY, outline=JOINT, width=3)
+
+        # Clear Up/Down motion arrow on far right
+        if s >= 0:
+            draw_arrow(draw, (W - 34, 290), (W - 34, 188), CRIMSON_BRIGHT, 4)
+        else:
+            draw_arrow(draw, (W - 34, 188), (W - 34, 290), STEEL_LIGHT, 4)
+
+        tilt_lbl = "TILT UP (RADIAL)" if tilt_p > 0.6 else ("LOWER SLOWLY" if tilt_p < 0.4 else "WRIST ONLY")
+        draw.text((mid_x + 88, 112), tilt_lbl, fill=TEXT_PRI, font=font_sub)
+
         frames.append(img)
     return save_gif("forearm-armor.gif", frames)
 
