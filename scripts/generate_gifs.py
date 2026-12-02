@@ -916,33 +916,54 @@ def render_rowing_machine():
     N = 64
     for i in range(N):
         u = i / N
-        p, phase, tens = rep_wave(u, 0.34, 0.46)
-        phase_lbl = "LEG DRIVE" if phase == "DRIVE" else ("FINISH" if phase == "HOLD" else "RECOVER")
-        img, draw = make_base_frame("Concept2 Rower", phase_lbl, "Legs -> Hips -> Pull to ribs · Round handle hook grip", u, tens)
+        p, phase, tens = rep_wave(u, 0.36, 0.48)
+        phase_lbl = "LEG DRIVE" if (phase == "DRIVE" and p < 0.6) else ("PULL" if phase == "DRIVE" else ("FINISH" if phase == "HOLD" else "RECOVER"))
+        img, draw = make_base_frame("Concept2 Rower", phase_lbl, "Legs -> Lean Back -> Pull to ribs · Reverse on recovery", u, tens)
 
         floor_y = 388
         draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
-        # Rower flywheel & rail
-        draw.ellipse([128, 240, 224, 336], fill=STEEL_DARK, outline=STEEL_LIGHT, width=6)
-        draw.line([(220, 326), (620, 326)], fill=STEEL_MID, width=10)
-        foot_plate = (264, 320)
+        # Rower flywheel & rail on left
+        fly = (168, 286)
+        draw.ellipse([fly[0] - 50, fly[1] - 50, fly[0] + 50, fly[1] + 50], fill=STEEL_DARK, outline=STEEL_LIGHT, width=6)
+        draw.line([(216, 326), (620, 326)], fill=STEEL_MID, width=10)
+        draw.line([(168, 336), (168, floor_y)], fill=STEEL_DARK, width=10)
+        draw.line([(590, 326), (590, floor_y)], fill=STEEL_DARK, width=10)
+        foot_plate = (264, 318)
+        chain_exit = (212, 260)
 
-        # Sliding seat
-        hip = (lerp(348, 496, p), 292)
-        torso_ang = lerp(-56, -116, p)
+        # Proper Concept2 stroke phasing:
+        # 1) Legs extend first (0.0 -> 0.65)
+        leg_p = min(1.0, p / 0.65)
+        # 2) Torso rocks forward (-114 deg at catch) -> leaning back (-68 deg at finish)
+        lean_p = max(0.0, min(1.0, (p - 0.30) / 0.55))
+        # 3) Arms pull handle to ribs last (0.55 -> 1.0)
+        arm_p = max(0.0, min(1.0, (p - 0.50) / 0.50))
+
+        hip = (lerp(340, 492, leg_p), 296)
+        # Seat block sliding on rail
+        draw.rectangle([hip[0] - 22, 314, hip[0] + 22, 326], fill=STEEL_LIGHT)
+
+        torso_ang = lerp(-114, -68, lean_p)
         shoulder = pt_from(hip, 102, torso_ang)
 
         chain_col = blend_color(BODY, CRIMSON, tens)
-        knee = solve_ik_2d(hip, foot_plate, 78, 76, flip=-1)
+        # Knee bends UP toward chest at catch (flip=1), flattens cleanly at finish
+        knee = solve_ik_2d(hip, foot_plate, 86, 84, flip=1)
         draw_limb(draw, hip, knee, 20, chain_col)
         draw_limb(draw, knee, foot_plate, 16, BODY_DIM)
         draw_limb(draw, shoulder, hip, 28, chain_col, outline_joint=False)
         draw_head(draw, pt_from(shoulder, 28, torso_ang), 19)
 
-        # Handle pulled cleanly to lower ribs at finish
-        hand = (lerp(240, shoulder[0] - 18, p), lerp(282, shoulder[1] + 54, p))
-        elbow = solve_ik_2d(shoulder, hand, 62, 60, flip=-1)
-        draw.line([(212, 282), hand], fill=CRIMSON_BRIGHT, width=5)
+        # Straight arm reach at catch -> elbows pull cleanly BEHIND ribs at finish
+        hand_straight = (shoulder[0] - 96, shoulder[1] + 54)
+        hand_finish = (shoulder[0] - 28, shoulder[1] + 54)
+        hand = (lerp(hand_straight[0], hand_finish[0], arm_p), lerp(hand_straight[1], hand_finish[1], arm_p))
+
+        elbow_straight = (shoulder[0] - 48, shoulder[1] + 28)
+        elbow_finish = (shoulder[0] + 36, shoulder[1] + 58)
+        elbow = (lerp(elbow_straight[0], elbow_finish[0], arm_p), lerp(elbow_straight[1], elbow_finish[1], arm_p))
+
+        draw.line([chain_exit, hand], fill=CRIMSON_BRIGHT, width=5)
         draw_limb(draw, shoulder, elbow, 16, BODY)
         draw_limb(draw, elbow, hand, 14, BODY)
 
