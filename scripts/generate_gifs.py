@@ -571,8 +571,8 @@ def render_bulgarian_split_squat():
         hip = (lerp(395, 385, depth), lerp(220, 296, depth))
         shoulder = (hip[0] + lerp(12, 26, depth), hip[1] - lerp(96, 86, depth))
 
-        # Rear leg
-        rear_knee = solve_ik_2d(hip, rear_foot, 82, 78, flip=1)
+        # Rear leg (knee drops cleanly DOWN toward floor: flip=-1)
+        rear_knee = solve_ik_2d(hip, rear_foot, 82, 78, flip=-1)
         draw_limb(draw, hip, rear_knee, 18, BODY_DIM)
         draw_limb(draw, rear_knee, rear_foot, 15, BODY_DIM)
 
@@ -661,8 +661,9 @@ def render_face_pulls():
         draw.ellipse([shoulder[0] - 20, shoulder[1] - 16, shoulder[0] + 20, shoulder[1] + 16], fill=delt_col)
         draw_head(draw, (466, 134), 20)
 
-        hand = (lerp(334, 444, p), lerp(168, 146, p))
-        elbow = solve_ik_2d(shoulder, hand, 72, 68, flip=1)
+        # Textbook face pull: straight arms forward -> elbow pulls BEHIND shoulder + forearm rotates UP (external rotation)
+        elbow = (lerp(410, 528, p), lerp(168, 160, p))
+        hand = (lerp(346, 496, p), lerp(168, 124, p))
         draw.line([pulley, hand], fill=CRIMSON, width=5)
         draw_limb(draw, shoulder, elbow, 17, BODY)
         draw_limb(draw, elbow, hand, 15, BODY)
@@ -1314,7 +1315,7 @@ def render_goblet_split_squat():
         hip = (386, lerp(224, 302, depth))
         shoulder = (hip[0] + 6, hip[1] - 94)
 
-        rear_knee = solve_ik_2d(hip, rear_foot, 86, 82, flip=1)
+        rear_knee = solve_ik_2d(hip, rear_foot, 86, 82, flip=-1)
         draw_limb(draw, hip, rear_knee, 18, BODY_DIM)
         draw_limb(draw, rear_knee, rear_foot, 15, BODY_DIM)
 
