@@ -344,6 +344,8 @@ export const EXERCISES: Exercise[] = [
     category: 'forearm',
     routineGroup: 'dayA',
     gifFile: 'forearm-armor.gif',
+    videoUrl: 'https://www.youtube.com/watch?v=9XVf_yGLXNk',
+    videoQuery: 'dumbbell forearm pronation supination radial ulnar deviation lever exercise',
     defaultSets: 2,
     defaultReps: '15 / dir',
     restSec: 45,
@@ -792,4 +794,10 @@ export const ROUTINE_PRESETS = {
 export function getGifUrl(gifFile: string): string {
   const base = import.meta.env.BASE_URL || '/';
   return `${base.endsWith('/') ? base : `${base}/`}gifs/${gifFile}`;
+}
+
+export function getExerciseVideoUrl(exercise: Exercise): string {
+  if (exercise.videoUrl) return exercise.videoUrl;
+  const q = exercise.videoQuery ?? `${exercise.name} proper form tutorial`;
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
 }

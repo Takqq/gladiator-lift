@@ -27,6 +27,7 @@ interface WorkoutViewProps {
   currentOverallCR: number;
   sessions: WorkoutSession[];
   onInspectExercise: (exercise: Exercise) => void;
+  onZoomGif: (exercise: Exercise) => void;
   onToggleTrainingLevel: () => void;
   onCompleteSession: (
     session: Omit<WorkoutSession, 'id' | 'crBefore' | 'crAfter'>,
@@ -55,6 +56,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   currentOverallCR,
   sessions,
   onInspectExercise,
+  onZoomGif,
   onToggleTrainingLevel,
   onCompleteSession,
 }) => {
@@ -664,25 +666,33 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 </div>
               </div>
 
-              {/* Inline 4-second looping biomechanical Form GIF */}
+              {/* Inline 4-second looping biomechanical Form GIF (tap GIF to zoom fullscreen!) */}
               {showInlineGifs && (
-                <button
-                  type="button"
-                  className="inline-gif-strip"
-                  onClick={() => onInspectExercise(ex)}
-                  aria-label={`Open full form guide for ${ex.name}`}
-                >
-                  <img
-                    src={getGifUrl(ex.gifFile)}
-                    alt={`${ex.name} form loop`}
-                    className="inline-gif-img"
-                  />
-                  <div className="inline-gif-copy">
+                <div className="inline-gif-strip">
+                  <button
+                    type="button"
+                    className="inline-gif-thumb-btn"
+                    onClick={() => onZoomGif(ex)}
+                    aria-label={`Zoom ${ex.name} form animation`}
+                  >
+                    <img
+                      src={getGifUrl(ex.gifFile)}
+                      alt={`${ex.name} form loop`}
+                      className="inline-gif-img"
+                    />
+                    <span className="zoom-chip">ZOOM</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-gif-copy-btn"
+                    onClick={() => onInspectExercise(ex)}
+                    aria-label={`Open full form cues and WoW rank targets for ${ex.name}`}
+                  >
                     <span className="inline-gif-tempo">{ex.tempo}</span>
                     <p className="inline-gif-cue">{ex.cues[0]}</p>
-                    <span className="inline-gif-cta">Tap for full cues &amp; WoW rank targets</span>
-                  </div>
-                </button>
+                    <span className="inline-gif-cta">Tap GIF to zoom · Tap text for ranks</span>
+                  </button>
+                </div>
               )}
 
               {/* Set Logger Table */}

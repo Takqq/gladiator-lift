@@ -9,6 +9,7 @@ import { ArenaView } from './components/ArenaView';
 import { LibraryView } from './components/LibraryView';
 import { HistoryView } from './components/HistoryView';
 import { FormGifModal } from './components/FormGifModal';
+import { GifLightbox } from './components/GifLightbox';
 import {
   SessionResultSummary,
   SessionSummaryModal,
@@ -25,6 +26,7 @@ export const App: React.FC = () => {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [activeTab, setActiveTab] = useState<NavTab>('workout');
   const [inspectedExercise, setInspectedExercise] = useState<Exercise | null>(null);
+  const [zoomedExercise, setZoomedExercise] = useState<Exercise | null>(null);
   const [sessionSummary, setSessionSummary] = useState<SessionResultSummary | null>(null);
 
   useEffect(() => {
@@ -179,6 +181,7 @@ export const App: React.FC = () => {
             currentOverallCR={arena.overallCR}
             sessions={state.sessions}
             onInspectExercise={setInspectedExercise}
+            onZoomGif={setZoomedExercise}
             onToggleTrainingLevel={() =>
               handleUpdateProfile(activeProfile.id, {
                 trainingLevel: activeProfile.trainingLevel === 'beginner' ? 'standard' : 'beginner',
@@ -206,6 +209,7 @@ export const App: React.FC = () => {
           <LibraryView
             bests={arena.bests}
             onInspectExercise={setInspectedExercise}
+            onZoomGif={setZoomedExercise}
           />
         )}
 
@@ -243,6 +247,14 @@ export const App: React.FC = () => {
         profile={activeProfile}
         best={inspectedExercise ? arena.bests[inspectedExercise.id] : undefined}
         onClose={() => setInspectedExercise(null)}
+        onZoomGif={(ex) => setZoomedExercise(ex)}
+      />
+
+      {/* Fullscreen Tap-to-Zoom GIF Lightbox */}
+      <GifLightbox
+        exercise={zoomedExercise}
+        onClose={() => setZoomedExercise(null)}
+        onOpenFullGuide={(ex) => setInspectedExercise(ex)}
       />
 
       {/* Session Complete / Arena Rank-Up Celebration Modal */}

@@ -7,6 +7,7 @@ import { RankCrest } from './RankCrest';
 interface LibraryViewProps {
   bests: Record<string, ExerciseBest>;
   onInspectExercise: (exercise: Exercise) => void;
+  onZoomGif: (exercise: Exercise) => void;
 }
 
 type GroupFilter = 'all' | 'dayA' | 'dayB' | 'beginner' | 'mobility' | 'cardio' | 'bonus';
@@ -24,6 +25,7 @@ const FILTER_OPTIONS: Array<{ key: GroupFilter; label: string }> = [
 export const LibraryView: React.FC<LibraryViewProps> = ({
   bests,
   onInspectExercise,
+  onZoomGif,
 }) => {
   const [filter, setFilter] = useState<GroupFilter>('all');
   const [query, setQuery] = useState<string>('');
@@ -107,8 +109,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 <button
                   type="button"
                   className="codex-gif-btn"
-                  onClick={() => onInspectExercise(ex)}
-                  aria-label={`Inspect ${ex.name} form guide and rank standards`}
+                  onClick={() => onZoomGif(ex)}
+                  aria-label={`Zoom ${ex.name} 4-second form animation`}
                 >
                   <img
                     src={getGifUrl(ex.gifFile)}
@@ -116,6 +118,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     className="codex-gif"
                     loading="lazy"
                   />
+                  <span className="zoom-badge">Tap to Zoom</span>
                 </button>
                 <div className="codex-body">
                   <div className="codex-head">

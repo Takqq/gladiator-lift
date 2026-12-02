@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Exercise, ExerciseBest, Profile } from '../types';
-import { getGifUrl } from '../data/exercises';
+import { getExerciseVideoUrl, getGifUrl } from '../data/exercises';
 import { WOW_RANK_TIERS, getRankForCR } from '../data/ranks';
 import { getStandardTargetLabel } from '../utils/scoring';
 import { RankCrest } from './RankCrest';
@@ -10,6 +10,7 @@ interface FormGifModalProps {
   profile: Profile;
   best?: ExerciseBest;
   onClose: () => void;
+  onZoomGif: (exercise: Exercise) => void;
 }
 
 export const FormGifModal: React.FC<FormGifModalProps> = ({
@@ -17,6 +18,7 @@ export const FormGifModal: React.FC<FormGifModalProps> = ({
   profile,
   best,
   onClose,
+  onZoomGif,
 }) => {
   useEffect(() => {
     if (!exercise) return;
@@ -75,16 +77,29 @@ export const FormGifModal: React.FC<FormGifModalProps> = ({
 
         <div className="modal-body">
           <div className="gif-stage">
-            <img
-              src={getGifUrl(exercise.gifFile)}
-              alt={`${exercise.name} 4-second proper form demonstration`}
-              className="gif-media"
-            />
+            <button
+              type="button"
+              className="gif-zoom-trigger"
+              onClick={() => onZoomGif(exercise)}
+              aria-label={`Zoom ${exercise.name} form animation fullscreen`}
+            >
+              <img
+                src={getGifUrl(exercise.gifFile)}
+                alt={`${exercise.name} 4-second proper form demonstration`}
+                className="gif-media"
+              />
+              <span className="zoom-badge">Tap GIF to Zoom</span>
+            </button>
             <div className="gif-meta-bar">
               <span>Tempo: {exercise.tempo}</span>
-              <span>
-                Default: {exercise.defaultSets} × {exercise.defaultReps}
-              </span>
+              <a
+                href={getExerciseVideoUrl(exercise)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="video-inline-link"
+              >
+                Watch Real Video (YouTube)
+              </a>
             </div>
           </div>
 
