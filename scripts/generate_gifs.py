@@ -1374,6 +1374,193 @@ def render_bench_dips():
     return save_gif("bench-dips.gif", frames)
 
 
+def render_pancake_stretch():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        p, phase, tens = rep_wave(u, 0.38, 0.62)
+        phase_lbl = "HINGE" if phase == "DRIVE" else ("HOLD 30S" if phase == "HOLD" else "BREATHE")
+        img, draw = make_base_frame("1. Pancake Stretch", phase_lbl, "Wide straddle · Flat lower back · Hinge chest forward · 2x30s", u, tens)
+
+        floor_y = 376
+        draw.line([(80, floor_y), (680, floor_y)], fill=FLOOR, width=4)
+        cx = 380
+        pelvis = (cx, 336)
+
+        # Wide straddle legs viewed from front-angle
+        adductor_col = blend_color(BODY, CRIMSON, tens)
+        l_foot = (146, floor_y - 8)
+        r_foot = (614, floor_y - 8)
+        draw_limb(draw, (cx - 24, 338), l_foot, 22, adductor_col)
+        draw_limb(draw, (cx + 24, 338), r_foot, 22, adductor_col)
+
+        # Torso hinging forward toward floor (foreshortens cleanly downward)
+        shoulder_y = lerp(220, 294, p)
+        draw.polygon([(cx - 38, shoulder_y), (cx + 38, shoulder_y), (cx + 28, 338), (cx - 28, 338)], fill=BODY)
+        draw_head(draw, (cx, shoulder_y - 24 + lerp(0, 12, p)), 20)
+
+        # Arms reaching smoothly forward on floor
+        hand_y = lerp(330, 368, p)
+        draw_limb(draw, (cx - 34, shoulder_y + 6), (cx - 54, hand_y), 14, BODY_DIM)
+        draw_limb(draw, (cx + 34, shoulder_y + 6), (cx + 54, hand_y), 14, BODY_DIM)
+
+        draw_arrow(draw, (cx, 174), (cx, 250), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("pancake-stretch.gif", frames)
+
+
+def render_figure_4_stretch():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        p, phase, tens = rep_wave(u, 0.36, 0.64)
+        phase_lbl = "PULL IN" if phase == "DRIVE" else ("HOLD 30S" if phase == "HOLD" else "RELAX")
+        img, draw = make_base_frame("2. Figure 4 Stretch", phase_lbl, "Ankle across opposite knee · Pull thigh gently to chest · 2x30s", u, tens)
+
+        floor_y = 372
+        draw.line([(80, floor_y), (680, floor_y)], fill=FLOOR, width=4)
+        draw.rectangle([130, floor_y - 10, 630, floor_y], fill=STEEL_DARK, outline=STEEL_MID, width=2)
+
+        shoulder = (254, floor_y - 24)
+        hip = (394, floor_y - 24)
+        glute_col = blend_color(BODY, CRIMSON, tens)
+        draw_limb(draw, shoulder, hip, 28, BODY, outline_joint=False)
+        draw.ellipse([hip[0] - 24, hip[1] - 22, hip[0] + 24, hip[1] + 22], fill=glute_col)
+        draw_head(draw, (206, floor_y - 28), 20)
+
+        # Support leg bent & pulling smoothly toward chest
+        knee_base = (hip[0] + lerp(92, 26, p), hip[1] - lerp(72, 92, p))
+        foot_base = (knee_base[0] + 68, knee_base[1] + 44)
+        draw_limb(draw, hip, knee_base, 20, BODY_DIM)
+        draw_limb(draw, knee_base, foot_base, 16, BODY_DIM)
+
+        # Crossed Figure-4 leg (ankle resting on opposite knee, glute glowing crimson)
+        knee_top = (hip[0] + lerp(68, 12, p), hip[1] - lerp(38, 62, p))
+        draw_limb(draw, hip, knee_top, 22, glute_col)
+        draw_limb(draw, knee_top, knee_base, 16, BODY)
+
+        # Arms reaching behind support thigh
+        draw_limb(draw, shoulder, (knee_base[0] - 10, knee_base[1] + 18), 14, BODY)
+        draw_arrow(draw, (512, 224), (424, 224), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("figure-4-stretch.gif", frames)
+
+
+def render_hip_flexor_stretch():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        p, phase, tens = rep_wave(u, 0.36, 0.64)
+        phase_lbl = "TUCK & SHIFT" if phase == "DRIVE" else ("HOLD 30S" if phase == "HOLD" else "EASE")
+        img, draw = make_base_frame("3. Hip Flexor Stretch", phase_lbl, "Squeeze rear glute · Tuck pelvis · Shift hips gently forward · 2x30s", u, tens)
+
+        floor_y = 388
+        draw.line([(70, floor_y), (690, floor_y)], fill=FLOOR, width=4)
+
+        rear_knee = (284, floor_y - 10)
+        rear_foot = (182, floor_y - 8)
+        front_foot = (512, floor_y - 6)
+
+        hip = (lerp(336, 396, p), lerp(276, 286, p))
+        shoulder = (hip[0] - 4, hip[1] - 96)
+        front_knee = solve_ik_2d(hip, front_foot, 88, 84, flip=-1)
+
+        flex_col = blend_color(BODY, CRIMSON, tens)
+        # Rear kneeling leg (hip flexor highlighted crimson)
+        draw_limb(draw, hip, rear_knee, 22, flex_col)
+        draw_limb(draw, rear_knee, rear_foot, 16, BODY_DIM)
+        # Front lunge leg
+        draw_limb(draw, hip, front_knee, 20, BODY)
+        draw_limb(draw, front_knee, front_foot, 16, BODY)
+
+        # Tall upright torso + overhead reach for deeper psoas stretch
+        draw_limb(draw, shoulder, hip, 28, BODY, outline_joint=False)
+        draw_head(draw, (shoulder[0], shoulder[1] - 28), 20)
+        draw_limb(draw, shoulder, (shoulder[0] - 8, shoulder[1] - 84), 14, BODY_DIM)
+
+        draw_arrow(draw, (320, 260), (410, 260), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("hip-flexor-stretch.gif", frames)
+
+
+def render_chest_stretch():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        p, phase, tens = rep_wave(u, 0.36, 0.64)
+        phase_lbl = "OPEN CHEST" if phase == "DRIVE" else ("HOLD 30S" if phase == "HOLD" else "EASE")
+        img, draw = make_base_frame("4. Chest Stretch", phase_lbl, "Forearm planted on wall/rack · Gently rotate chest away · 2x30s", u, tens)
+
+        floor_y = 392
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
+        # Wall / squat rack upright on left
+        draw.rectangle([168, 92, 204, floor_y], fill=STEEL_DARK, outline=STEEL_MID, width=3)
+
+        cx = lerp(332, 376, p)
+        shoulder = (cx, 186)
+        hip = (cx - 6, 280)
+        pec_col = blend_color(BODY, CRIMSON, tens)
+
+        # Staggered standing legs
+        draw_limb(draw, hip, (cx + 28, floor_y - 6), 19, BODY_DIM)
+        draw_limb(draw, hip, (cx - 28, floor_y - 6), 19, BODY_DIM)
+
+        # Torso leaning / opening smoothly forward away from wall arm
+        draw_limb(draw, shoulder, hip, 30, pec_col, outline_joint=False)
+        draw_head(draw, (cx + 6, 152), 20)
+
+        # Arm anchored back against rack/wall at 90 deg
+        elbow = (218, 188)
+        hand = (204, 128)
+        draw_limb(draw, shoulder, elbow, 17, BODY)
+        draw_limb(draw, elbow, hand, 15, BODY)
+
+        draw_arrow(draw, (420, 206), (510, 206), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("chest-stretch.gif", frames)
+
+
+def render_lat_stretch():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        p, phase, tens = rep_wave(u, 0.36, 0.64)
+        phase_lbl = "SINK CHEST" if phase == "DRIVE" else ("HOLD 30S" if phase == "HOLD" else "RISE")
+        img, draw = make_base_frame("5. Lat Stretch (Bench)", phase_lbl, "Elbows on bench · Sit hips back · Sink chest to floor · 2x30s", u, tens)
+
+        floor_y = 392
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
+        # Flat bench on left
+        draw.rectangle([118, 250, 286, 274], fill=STEEL_DARK, outline=STEEL_MID, width=3)
+        draw.line([(140, 274), (140, floor_y)], fill=STEEL_MID, width=8)
+        draw.line([(264, 274), (264, floor_y)], fill=STEEL_MID, width=8)
+
+        # Kneeling athlete sinking chest down between straight/bent arms
+        knee = (486, floor_y - 10)
+        foot = (584, floor_y - 8)
+        hip = (lerp(478, 520, p), lerp(258, 288, p))
+        shoulder = (lerp(368, 362, p), lerp(236, 294, p))
+        elbow = (264, 248)
+        hand = (232, 198)
+
+        lat_col = blend_color(BODY, CRIMSON, tens)
+        draw_limb(draw, hip, knee, 20, BODY_DIM)
+        draw_limb(draw, knee, foot, 16, BODY_DIM)
+        draw_limb(draw, shoulder, hip, 28, lat_col, outline_joint=False)
+        draw_head(draw, (shoulder[0] - 22, shoulder[1] + 18), 19)
+        draw_limb(draw, shoulder, elbow, 17, lat_col)
+        draw_limb(draw, elbow, hand, 15, BODY)
+
+        draw_arrow(draw, (365, 168), (365, 242), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("lat-stretch.gif", frames)
+
+
 def main():
     jobs = [
         ("pull-ups.gif", render_pull_ups),
@@ -1396,6 +1583,11 @@ def main():
         ("face-pulls.gif", render_face_pulls),
         ("external-rotation.gif", render_external_rotation),
         ("reverse-wrist-curl.gif", render_reverse_wrist_curl),
+        ("pancake-stretch.gif", render_pancake_stretch),
+        ("figure-4-stretch.gif", render_figure_4_stretch),
+        ("hip-flexor-stretch.gif", render_hip_flexor_stretch),
+        ("chest-stretch.gif", render_chest_stretch),
+        ("lat-stretch.gif", render_lat_stretch),
         ("hip-90-90.gif", render_hip_90_90),
         ("thoracic-open-book.gif", render_thoracic_open_book),
         ("shoulder-dislocates.gif", render_shoulder_dislocates),
