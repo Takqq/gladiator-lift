@@ -191,6 +191,12 @@ def main():
         out.save(OUT_DIR / filename, format="PNG", optimize=True)
         print(f"Generated {filename} ({sz}x{sz}, maskable={maskable})")
 
+    # Also write real multi-size favicon.ico in public/ root for legacy / Android fetchers
+    ico_src = render_icon(256, maskable=False)
+    ico_path = OUT_DIR.parent / "favicon.ico"
+    ico_src.save(ico_path, format="ICO", sizes=[(16, 16), (32, 32), (48, 48)])
+    print(f"Generated {ico_path.name} (16/32/48 ICO)")
+
 
 if __name__ == "__main__":
     main()
