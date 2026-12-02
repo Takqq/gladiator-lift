@@ -1745,6 +1745,83 @@ def render_curved_treadmill():
     return save_gif("curved-treadmill.gif", frames)
 
 
+def render_hip_thrust():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        p, phase, tens = rep_wave(u, 0.34, 0.56)
+        phase_lbl = "DRIVE" if phase == "DRIVE" else ("SQUEEZE" if phase == "HOLD" else "LOWER")
+        img, draw = make_base_frame(
+            "Barbell / Machine Hip Thrust",
+            phase_lbl,
+            "Chin tucked · Vertical shins · Full glute lockout",
+            u,
+            tens,
+        )
+
+        floor_y = 394
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=5)
+
+        # Bench behind upper back
+        draw.rectangle([128, 266, 294, 294], fill=STEEL_DARK, outline=STEEL_MID, width=3)
+        draw.line([(154, 294), (154, floor_y)], fill=STEEL_MID, width=10)
+        draw.line([(272, 294), (272, floor_y)], fill=STEEL_MID, width=10)
+        draw.line([(154, 356), (272, 356)], fill=STEEL_MID, width=6)
+
+        # Upper back braced at bench edge; torso hinges to flat tabletop at lockout
+        shoulder = (lerp(282, 292, p), lerp(274, 258, p))
+        torso_ang = lerp(46.0, 0.0, p)
+        hip = pt_from(shoulder, 134, torso_ang)
+
+        # Foot planted flat so shins are vertical (90 deg knee) at top lockout
+        foot = (552, floor_y - 10)
+        k_a = solve_ik_2d(hip, foot, 126, 124, flip=-1)
+        k_b = solve_ik_2d(hip, foot, 126, 124, flip=1)
+        knee = k_a if k_a[1] < k_b[1] else k_b
+
+        glute_col = blend_color(BODY, CRIMSON, 0.25 + 0.75 * tens)
+
+        # Back leg (subtle depth)
+        knee_b = (knee[0] + 10, knee[1] - 4)
+        foot_b = (foot[0] + 10, foot[1])
+        draw_limb(draw, hip, knee_b, 20, BODY_DIM)
+        draw_limb(draw, knee_b, foot_b, 16, BODY_DIM)
+
+        # Torso + Glute highlight zone
+        draw_limb(draw, shoulder, hip, 30, BODY, outline_joint=False)
+        draw.ellipse([hip[0] - 18, hip[1] - 18, hip[0] + 18, hip[1] + 18], fill=glute_col)
+
+        # Front thigh (glute/hamstring activation tint) & vertical shin
+        draw_limb(draw, hip, knee, 22, glute_col)
+        draw_limb(draw, knee, foot, 17, BODY)
+        draw.line([(foot[0] - 8, floor_y - 4), (foot[0] + 30, floor_y - 4)], fill=BODY, width=10)
+
+        # Head with chin tucked (eyes looking forward, no neck hyperextension)
+        head_ang = lerp(torso_ang - 146.0, -158.0, p)
+        head_pos = pt_from(shoulder, 38, head_ang)
+        draw_head(draw, head_pos, 20)
+
+        # Arm stabilizing barbell across hips (always bends gently upward/outward)
+        bar_pos = (hip[0] + 6, hip[1] - 14)
+        e_a = solve_ik_2d(shoulder, bar_pos, 72, 72, flip=-1)
+        e_b = solve_ik_2d(shoulder, bar_pos, 72, 72, flip=1)
+        elbow = e_a if e_a[1] < e_b[1] else e_b
+        draw_limb(draw, shoulder, elbow, 14, BODY)
+        draw_limb(draw, elbow, bar_pos, 13, BODY)
+
+        # Barbell pad + crimson bumper plate across hip crease
+        bx, by = int(bar_pos[0]), int(bar_pos[1])
+        draw.ellipse([bx - 38, by - 38, bx + 38, by + 38], fill=STEEL_DARK, outline=CRIMSON, width=7)
+        draw.ellipse([bx - 22, by - 22, bx + 22, by + 22], fill=STEEL_MID, outline=BODY_DIM, width=3)
+        draw.ellipse([bx - 8, by - 8, bx + 8, by + 8], fill=BODY)
+
+        # Upward drive vector arrow above hips
+        draw_arrow(draw, (bx + 2, by - 92), (bx + 2, by - 140), CRIMSON_BRIGHT, 5)
+        frames.append(img)
+    return save_gif("hip-thrust.gif", frames)
+
+
 def main():
     jobs = [
         ("pull-ups.gif", render_pull_ups),
@@ -1763,6 +1840,7 @@ def main():
         ("incline-pushup.gif", render_incline_pushup),
         ("bulgarian-split-squat.gif", render_bulgarian_split_squat),
         ("goblet-split-squat.gif", render_goblet_split_squat),
+        ("hip-thrust.gif", render_hip_thrust),
         ("hamstring-curl.gif", render_hamstring_curl),
         ("face-pulls.gif", render_face_pulls),
         ("external-rotation.gif", render_external_rotation),

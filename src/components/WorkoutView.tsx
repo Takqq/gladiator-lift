@@ -127,6 +127,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     if (ex.id === 'lat-pulldown') return isFemale ? 50 : 85;
     if (ex.id === 'cable-scap-pull') return isFemale ? 35 : 55;
     if (ex.id === 'goblet-split-squat') return isFemale ? 15 : 30;
+    if (ex.id === 'hip-thrust') return isFemale ? 65 : 95;
     return isFemale ? 25 : 45;
   };
 
