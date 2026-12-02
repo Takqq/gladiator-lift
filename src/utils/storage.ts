@@ -6,7 +6,7 @@ export const DEFAULT_PROFILES: Profile[] = [
   {
     id: 'kyle',
     name: 'Kyle',
-    roleLabel: 'Climber / Chop Shop',
+    roleLabel: 'Strength & Climbing',
     bodyweightLbs: 175,
     unit: 'lbs',
     sexStandard: 'male',
@@ -16,7 +16,7 @@ export const DEFAULT_PROFILES: Profile[] = [
   {
     id: 'partner',
     name: 'Candice',
-    roleLabel: 'Chop Shop Partner',
+    roleLabel: 'Training Partner',
     bodyweightLbs: 135,
     unit: 'lbs',
     sexStandard: 'female',
@@ -44,6 +44,12 @@ export function loadAppState(): AppState {
     const migratedProfiles: Profile[] = parsed.profiles.map((p) => ({
       ...p,
       name: p.id === 'partner' && p.name === 'Wife' ? 'Candice' : p.name,
+      roleLabel:
+        p.roleLabel && p.roleLabel.toLowerCase().includes('shop')
+          ? p.id === 'partner'
+            ? 'Training Partner'
+            : 'Strength & Climbing'
+          : p.roleLabel,
       trainingLevel: p.trainingLevel ?? (p.id === 'partner' ? 'beginner' : 'standard'),
     }));
     return {

@@ -87,7 +87,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const [showAddLift, setShowAddLift] = useState<boolean>(false);
   const [addLiftFilter, setAddLiftFilter] = useState<ExerciseCategory | 'all'>('all');
 
-  // 60-minute Chop Shop Session Clock
+  // 60-minute Session Clock
   const [sessionSec, setSessionSec] = useState<number>(0);
   const [sessionRunning, setSessionRunning] = useState<boolean>(false);
 
@@ -388,7 +388,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       .filter((x): x is LoggedExercise => x !== null);
 
     const routineLabel =
-      routineKey === 'custom' ? 'Custom Chop Shop Session' : ROUTINE_PRESETS[routineKey].label;
+      routineKey === 'custom' ? 'Custom Arena Session' : ROUTINE_PRESETS[routineKey].label;
 
     const conquestAward = completedSetsCount * 15 + (routineKey === 'mobility' || routineKey === 'cardio' ? 40 : 60);
 
@@ -415,7 +415,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     setDraftExercises(buildDraftForRoutine(routineKey));
   };
 
-  // Chop Shop 60-minute phase indicator
+  // 60-minute phase indicator
   const sessionMinutes = sessionSec / 60;
   const activeBlock =
     sessionMinutes < 10 ? 'Block 1: Mobility (0-10m)' : sessionMinutes < 45 ? 'Block 2: Strength (10-45m)' : 'Block 3: Cardio (45-60m)';
@@ -444,11 +444,11 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         </div>
       )}
 
-      {/* 60-Minute Chop Shop Clock & Rest Timer Bar */}
+      {/* 60-Minute Session Clock & Rest Timer Bar */}
       <section className="clock-strip" aria-label="Session timer and routine controls">
         <div className="clock-main">
           <div>
-            <p className="meta-label">60-Min Chop Shop Clock · {activeBlock}</p>
+            <p className="meta-label">60-Min Session Clock · {activeBlock}</p>
             <div className="clock-readout">
               <span className="tabular-big">{formatClock(sessionSec)}</span>
               <span className="clock-cap">/ 60:00</span>

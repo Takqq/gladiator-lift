@@ -79,7 +79,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           <h1 className="section-title">{profile.name}'s Session Log</h1>
           <p className="section-sub">
             {profileSessions.length === 0
-              ? 'No Chop Shop sessions recorded yet for this profile.'
+              ? 'No workout sessions recorded yet for this profile.'
               : `${profileSessions.length} completed sessions logged.`}
           </p>
         </div>

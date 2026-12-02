@@ -1,8 +1,8 @@
 # Gladiator Lift — Design Direction
 
 ## Identity & Purpose
-- **Product:** Gladiator Lift (`gladiator-lift`), a mobile-first gamified strength and climbing gym tracker for Chop Shop Gym sessions.
-- **Audience:** Kyle (climber rehabbing Left Digit III complete FDS avulsion with intact 5/5 FDP, building full-body gym strength) and his wife (training side-by-side).
+- **Product:** Gladiator Lift (`gladiator-lift`), a mobile-first gamified strength and climbing gym tracker.
+- **Audience:** Strength athletes and training partners (dual profiles with Standard Rx and Beginner Mode).
 - **Visual Language:** Dark Gunmetal Grey & Crimson Red forge telemetry. Matte steel panels, angular chamfered corners, WoW PvP Arena rank crests, zero generic neon gradients.
 - **Dial:** ENERGY 2 / RHYTHM 2 / MOTION 2
 

@@ -51,7 +51,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
           </div>
           <div className="arena-identity">
             <p className="meta-label">
-              {profile.name} · {Math.round(profile.bodyweightLbs)} lbs · Season 1 Chop Shop Ladder
+              {profile.name} · {Math.round(profile.bodyweightLbs)} lbs · Season 1 Arena Ladder
             </p>
             <h1 className="arena-rank-title" style={{ color: rank.accentColor }}>
               {rank.name}

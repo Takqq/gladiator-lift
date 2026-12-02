@@ -1,6 +1,6 @@
 """
 Gladiator Lift — Biomechanical 3.8s–4.2s Looping Form GIF Generator
-Renders crisp, supersampled (2x AA) anatomical kinematics for every Chop Shop
+Renders crisp, supersampled (2x AA) anatomical kinematics for every gym and climbing
 + Climbing strength exercise in Dark Gunmetal Grey & Arena Crimson.
 """
 
