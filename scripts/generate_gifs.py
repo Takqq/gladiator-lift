@@ -512,8 +512,8 @@ def render_incline_db_bench():
     N = 64
     for i in range(N):
         u = i / N
-        p, phase, tens = rep_wave(u, 0.34, 0.50)
-        img, draw = make_base_frame("Incline DB Bench Press", phase, "30 deg incline · Neutral wrists · Load heel of palm", u, tens)
+        p, phase, tens = rep_wave(u, 0.34, 0.52)
+        img, draw = make_base_frame("Incline DB Bench Press", phase, "30 deg incline · Elbows tucked 45 deg · Vertical forearms", u, tens)
 
         floor_y = 392
         draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=4)
@@ -525,25 +525,25 @@ def render_incline_db_bench():
         draw.line([(295, 274), (295, floor_y)], fill=STEEL_DARK, width=10)
         draw.line([(445, 320), (445, floor_y)], fill=STEEL_DARK, width=10)
 
-        shoulder = (286, 236)
-        hip = (392, 304)
+        shoulder = (290, 236)
+        hip = (394, 304)
         knee = (488, 306)
         foot = (496, floor_y - 6)
 
         pec_col = blend_color(BODY, CRIMSON, tens)
         draw_limb(draw, shoulder, hip, 30, pec_col, outline_joint=False)
-        draw_head(draw, (248, 204), 20)
+        draw_head(draw, (250, 202), 20)
         draw_limb(draw, hip, knee, 20, BODY_DIM)
         draw_limb(draw, knee, foot, 16, BODY_DIM)
 
-        # Dumbbell pressing straight vertically
-        hand = (lerp(312, 294, p), lerp(246, 118, p))
-        elbow = solve_ik_2d(shoulder, hand, 68, 66, flip=-1)
+        # Dumbbell travels cleanly from chest level -> straight overhead lockout with elbow BELOW hand (flip=1)
+        hand = (lerp(334, 308, p), lerp(218, 114, p))
+        elbow = solve_ik_2d(shoulder, hand, 64, 62, flip=1)
         draw_limb(draw, shoulder, elbow, 17, BODY)
         draw_limb(draw, elbow, hand, 15, BODY)
         draw_dumbbell(draw, hand, angle_deg=0, scale=1.2)
 
-        draw_arrow(draw, (360, 224), (360, 128), CRIMSON_BRIGHT, 4)
+        draw_arrow(draw, (388, 224), (388, 124), CRIMSON_BRIGHT, 4)
         frames.append(img)
     return save_gif("incline-db-bench.gif", frames)
 
