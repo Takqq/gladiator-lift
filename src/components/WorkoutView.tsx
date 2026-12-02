@@ -81,7 +81,18 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   onToggleTrainingLevel,
   onCompleteSession,
 }) => {
-  const [routineKey, setRoutineKey] = useState<RoutineKey>('dayA');
+  // Auto-detect which strength day is Up Next based on this profile's last logged Day A / Day B
+  const recommendedStrengthDay: 'dayA' | 'dayB' = useMemo(() => {
+    const lastStrength = sessions
+      .filter(
+        (s) => s.profileId === profile.id && (s.routineKey === 'dayA' || s.routineKey === 'dayB')
+      )
+      .sort((a, b) => b.dateISO.localeCompare(a.dateISO))[0];
+    return lastStrength?.routineKey === 'dayA' ? 'dayB' : 'dayA';
+  }, [sessions, profile.id]);
+
+  const [strengthDay, setStrengthDay] = useState<'dayA' | 'dayB'>(recommendedStrengthDay);
+  const [routineKey, setRoutineKey] = useState<RoutineKey>(recommendedStrengthDay);
   const [draftExercises, setDraftExercises] = useState<DraftExercise[]>([]);
   const [showInlineGifs, setShowInlineGifs] = useState<boolean>(true);
   const [showAddLift, setShowAddLift] = useState<boolean>(false);
@@ -155,6 +166,12 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       return { exerciseId: id, sets };
     });
   };
+
+  // Keep default strength day synced to whichever day is Up Next when switching profiles
+  useEffect(() => {
+    setStrengthDay(recommendedStrengthDay);
+    setRoutineKey((prev) => (prev === 'dayA' || prev === 'dayB' ? recommendedStrengthDay : prev));
+  }, [profile.id, recommendedStrengthDay]);
 
   useEffect(() => {
     setDraftExercises(buildDraftForRoutine(routineKey));
@@ -415,10 +432,24 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     setDraftExercises(buildDraftForRoutine(routineKey));
   };
 
-  // 60-minute phase indicator
+  // 60-minute phase indicator (matches the 3 sequential workout blocks)
   const sessionMinutes = sessionSec / 60;
-  const activeBlock =
-    sessionMinutes < 10 ? 'Block 1: Mobility (0-10m)' : sessionMinutes < 45 ? 'Block 2: Strength (10-45m)' : 'Block 3: Cardio (45-60m)';
+  const clockBlockIndex: 1 | 2 | 3 = sessionMinutes < 10 ? 1 : sessionMinutes < 45 ? 2 : 3;
+  const activeBlockIndex: 1 | 2 | 3 =
+    routineKey === 'mobility' ? 1 : routineKey === 'cardio' ? 3 : 2;
+  const isClockLive = sessionRunning || sessionSec > 0;
+
+  const selectStrengthDay = (day: 'dayA' | 'dayB') => {
+    setStrengthDay(day);
+    setRoutineKey(day);
+  };
+
+  const jumpToBlock = (block: 1 | 2 | 3) => {
+    if (block === 1) setRoutineKey('mobility');
+    else if (block === 2) setRoutineKey(strengthDay);
+    else setRoutineKey('cardio');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const stepAmountLbs = profile.unit === 'kg' ? displayToLbs(2.5, 'kg') : 5;
 
@@ -444,34 +475,39 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         </div>
       )}
 
-      {/* 60-Minute Session Clock & Rest Timer Bar */}
-      <section className="clock-strip" aria-label="Session timer and routine controls">
-        <div className="clock-main">
-          <div>
-            <p className="meta-label">60-Min Session Clock · {activeBlock}</p>
-            <div className="clock-readout">
-              <span className="tabular-big">{formatClock(sessionSec)}</span>
-              <span className="clock-cap">/ 60:00</span>
-            </div>
+      {/* Compact Mobile-First 60-Min Session Console & 3-Block Stepper */}
+      <section className="clock-strip" aria-label="Session timer and 3-block workout flow">
+        <div className="clock-top-row">
+          <div className="clock-readout-inline">
+            <span className={`clock-dot ${sessionRunning ? 'is-live' : ''}`} aria-hidden="true" />
+            <span className="tabular-compact">{formatClock(sessionSec)}</span>
+            <span className="clock-cap">/ 60m</span>
+            <span className="clock-next-tag">
+              {isClockLive
+                ? `Block ${clockBlockIndex}`
+                : `Next: ${recommendedStrengthDay === 'dayA' ? 'Day A' : 'Day B'}`}
+            </span>
           </div>
           <div className="clock-actions">
             <button
               type="button"
-              className={`btn-secondary ${sessionRunning ? 'is-running' : ''}`}
+              className={`btn-clock ${sessionRunning ? 'is-running' : ''}`}
               onClick={() => setSessionRunning((r) => !r)}
             >
-              {sessionRunning ? 'Pause' : sessionSec > 0 ? 'Resume' : 'Start Clock'}
+              {sessionRunning ? 'Pause' : sessionSec > 0 ? 'Resume' : 'Start'}
             </button>
             {sessionSec > 0 && (
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-clock-reset"
+                aria-label="Reset session clock"
+                title="Reset session clock"
                 onClick={() => {
                   setSessionRunning(false);
                   setSessionSec(0);
                 }}
               >
-                Reset
+                ↺
               </button>
             )}
           </div>
@@ -487,11 +523,64 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           <span className="phase-tick" style={{ left: '75%' }} />
         </div>
 
+        {/* Clickable 3-Block Flow: 1. Mobility -> 2. Strength -> 3. Cardio */}
+        <div className="block-stepper" role="tablist" aria-label="Select workout block">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeBlockIndex === 1}
+            className={`block-pill block-1 ${activeBlockIndex === 1 ? 'is-active' : ''} ${
+              isClockLive && clockBlockIndex === 1 ? 'is-clock-now' : ''
+            }`}
+            onClick={() => setRoutineKey('mobility')}
+          >
+            <span className="block-pill-top">
+              <span className="block-num">1</span>
+              <span className="block-title">Mobility</span>
+            </span>
+            <span className="block-sub">10m · Stretch</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeBlockIndex === 2}
+            className={`block-pill block-2 ${activeBlockIndex === 2 ? 'is-active' : ''} ${
+              isClockLive && clockBlockIndex === 2 ? 'is-clock-now' : ''
+            }`}
+            onClick={() => setRoutineKey(strengthDay)}
+          >
+            <span className="block-pill-top">
+              <span className="block-num">2</span>
+              <span className="block-title">Strength</span>
+            </span>
+            <span className="block-sub">
+              35m · {strengthDay === 'dayA' ? 'Day A' : 'Day B'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeBlockIndex === 3}
+            className={`block-pill block-3 ${activeBlockIndex === 3 ? 'is-active' : ''} ${
+              isClockLive && clockBlockIndex === 3 ? 'is-clock-now' : ''
+            }`}
+            onClick={() => setRoutineKey('cardio')}
+          >
+            <span className="block-pill-top">
+              <span className="block-num">3</span>
+              <span className="block-title">Cardio</span>
+            </span>
+            <span className="block-sub">15m · Finisher</span>
+          </button>
+        </div>
+
         {/* Active Rest Timer Banner */}
         {(restActive || restRemaining > 0) && (
           <div className="rest-banner" role="status" aria-live="polite">
             <div className="rest-info">
-              <span className="rest-label">Rest Timer</span>
+              <span className="rest-label">Rest</span>
               <strong className="rest-time">{formatClock(restRemaining)}</strong>
             </div>
             <div className="rest-controls">
@@ -527,54 +616,55 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         )}
       </section>
 
-      {/* Routine Selector & Display Controls */}
+      {/* Strength Day A/B Selector (when on Block 2) + Compact Single-Row Utility Strip */}
       <section className="routine-bar">
-        <div className="routine-tabs" role="tablist" aria-label="Select workout routine">
-          {(['dayA', 'dayB', 'mobility', 'cardio'] as const).map((key) => (
+        {activeBlockIndex === 2 && (
+          <div className="strength-day-switch" role="tablist" aria-label="Select Strength Day">
             <button
-              key={key}
               type="button"
               role="tab"
-              aria-selected={routineKey === key}
-              className={`routine-tab ${routineKey === key ? 'is-active' : ''}`}
-              onClick={() => setRoutineKey(key)}
+              aria-selected={strengthDay === 'dayA'}
+              className={`day-switch-btn ${strengthDay === 'dayA' ? 'is-active' : ''}`}
+              onClick={() => selectStrengthDay('dayA')}
             >
-              {ROUTINE_PRESETS[key].shortLabel}
-            </button>
-          ))}
-        </div>
-
-        <div className="routine-toolbar">
-          <p className="routine-summary">
-            {routineKey === 'custom'
-              ? 'Custom exercise selection'
-              : profile.trainingLevel === 'beginner'
-                ? ROUTINE_PRESETS[routineKey].beginnerDescription
-                : ROUTINE_PRESETS[routineKey].description}
-          </p>
-          <div className="toolbar-buttons">
-            <button
-              type="button"
-              className={`btn-secondary ${profile.trainingLevel === 'beginner' ? 'is-running' : ''}`}
-              onClick={onToggleTrainingLevel}
-            >
-              {profile.trainingLevel === 'beginner' ? 'Mode: Beginner' : 'Mode: Standard Rx'}
+              <span>Day A · Pull &amp; Core</span>
+              {recommendedStrengthDay === 'dayA' && <span className="up-next-pill">NEXT</span>}
             </button>
             <button
               type="button"
-              className="btn-ghost"
-              onClick={() => setShowInlineGifs((v) => !v)}
+              role="tab"
+              aria-selected={strengthDay === 'dayB'}
+              className={`day-switch-btn ${strengthDay === 'dayB' ? 'is-active' : ''}`}
+              onClick={() => selectStrengthDay('dayB')}
             >
-              {showInlineGifs ? 'Hide Form GIFs' : 'Show Form GIFs'}
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setShowAddLift((v) => !v)}
-            >
-              + Add Lift
+              <span>Day B · Push &amp; Legs</span>
+              {recommendedStrengthDay === 'dayB' && <span className="up-next-pill">NEXT</span>}
             </button>
           </div>
+        )}
+
+        <div className="utility-row">
+          <button
+            type="button"
+            className={`util-btn ${profile.trainingLevel === 'beginner' ? 'is-accent' : ''}`}
+            onClick={onToggleTrainingLevel}
+          >
+            {profile.trainingLevel === 'beginner' ? 'Mode: Beginner' : 'Mode: Rx'}
+          </button>
+          <button
+            type="button"
+            className="util-btn"
+            onClick={() => setShowInlineGifs((v) => !v)}
+          >
+            {showInlineGifs ? 'GIFs: On' : 'GIFs: Off'}
+          </button>
+          <button
+            type="button"
+            className={`util-btn util-add ${showAddLift ? 'is-accent' : ''}`}
+            onClick={() => setShowAddLift((v) => !v)}
+          >
+            + Add Lift
+          </button>
         </div>
 
         {showAddLift && (
@@ -964,6 +1054,18 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           <p className="error-banner" role="alert">
             {statusError}
           </p>
+        )}
+
+        {activeBlockIndex < 3 && (
+          <button
+            type="button"
+            className="btn-secondary btn-full next-block-btn"
+            onClick={() => jumpToBlock(activeBlockIndex === 1 ? 2 : 3)}
+          >
+            {activeBlockIndex === 1
+              ? `Next: Block 2 · Strength (${strengthDay === 'dayA' ? 'Day A' : 'Day B'}) →`
+              : 'Next: Block 3 · Cardio (15m) →'}
+          </button>
         )}
 
         <button type="button" className="btn-primary btn-full" onClick={handleFinishSession}>
