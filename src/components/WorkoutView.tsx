@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Exercise,
   ExerciseBest,
@@ -19,7 +19,16 @@ import {
   formatWeight,
   lbsToDisplay,
 } from '../utils/scoring';
-import { playLiftRankUpChime, playRestCompleteTone } from '../utils/storage';
+import {
+  BlockDraftKey,
+  DraftExercise,
+  PersistedWorkoutDraft,
+  clearWorkoutDraft,
+  loadWorkoutDraft,
+  playLiftRankUpChime,
+  playRestCompleteTone,
+  saveWorkoutDraft,
+} from '../utils/storage';
 import { RankCrest } from './RankCrest';
 
 interface WorkoutViewProps {
@@ -36,10 +45,7 @@ interface WorkoutViewProps {
   ) => void;
 }
 
-interface DraftExercise {
-  exerciseId: string;
-  sets: SetEntry[];
-}
+const ALL_BLOCK_KEYS: BlockDraftKey[] = ['mobility', 'dayA', 'dayB', 'cardio'];
 
 const CATEGORY_ORDER: ExerciseCategory[] = [
   'pull',
@@ -71,6 +77,94 @@ function formatClock(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function getStarterWeightForProfile(ex: Exercise, profile: Profile): number {
+  if (ex.scoringType !== 'weighted' && ex.scoringType !== 'timed_carry') return 0;
+  const isFemale = profile.sexStandard === 'female';
+  if (ex.id === 'forearm-armor') return isFemale ? 4 : 6;
+  if (ex.id === 'reverse-wrist-curl') return isFemale ? 4 : 8;
+  if (ex.id === 'face-pulls') return isFemale ? 20 : 30;
+  if (ex.id === 'farmers-carry') return isFemale ? 25 : 50;
+  if (ex.id === 'lat-pulldown') return isFemale ? 50 : 85;
+  if (ex.id === 'cable-scap-pull') return isFemale ? 35 : 55;
+  if (ex.id === 'goblet-split-squat') return isFemale ? 15 : 30;
+  if (ex.id === 'hip-thrust') return isFemale ? 65 : 95;
+  return isFemale ? 25 : 45;
+}
+
+function buildBlockDraft(
+  key: BlockDraftKey,
+  profile: Profile,
+  sessions: WorkoutSession[]
+): DraftExercise[] {
+  const isBeginner = profile.trainingLevel === 'beginner';
+  const ids = isBeginner
+    ? ROUTINE_PRESETS[key].beginnerExerciseIds
+    : ROUTINE_PRESETS[key].exerciseIds;
+
+  const profileSessions = sessions.filter((s) => s.profileId === profile.id);
+
+  return ids
+    .map((id) => {
+      const ex = EXERCISE_MAP[id];
+      if (!ex) return null;
+      const lastLogged = profileSessions
+        .flatMap((s) => s.exercises)
+        .find((le) => le.exerciseId === id);
+
+      const defaultRepNum = parseInt(ex.defaultReps, 10) || 10;
+      const sets: SetEntry[] = Array.from({ length: ex.defaultSets }, (_, idx) => {
+        const prev = lastLogged?.sets[idx] ?? lastLogged?.sets[0];
+        return {
+          id: makeUid(),
+          weight: prev ? prev.weight : getStarterWeightForProfile(ex, profile),
+          reps: prev ? prev.reps : defaultRepNum,
+          completed: false,
+        };
+      });
+
+      return { exerciseId: id, sets };
+    })
+    .filter((d): d is DraftExercise => d !== null);
+}
+
+function createFreshDraft(
+  profile: Profile,
+  sessions: WorkoutSession[],
+  recommendedDay: 'dayA' | 'dayB'
+): PersistedWorkoutDraft {
+  return {
+    profileId: profile.id,
+    trainingLevel: profile.trainingLevel,
+    activeBlock: recommendedDay,
+    strengthDay: recommendedDay,
+    blocks: {
+      mobility: buildBlockDraft('mobility', profile, sessions),
+      dayA: buildBlockDraft('dayA', profile, sessions),
+      dayB: buildBlockDraft('dayB', profile, sessions),
+      cardio: buildBlockDraft('cardio', profile, sessions),
+    },
+    clockBaseSec: 0,
+    clockStartedAtMs: null,
+    restEndsAtMs: null,
+    notes: '',
+    updatedAtMs: Date.now(),
+  };
+}
+
+function loadOrCreateDraft(
+  profile: Profile,
+  sessions: WorkoutSession[],
+  recommendedDay: 'dayA' | 'dayB'
+): PersistedWorkoutDraft {
+  const saved = loadWorkoutDraft(profile.id);
+  if (saved) return saved;
+  return createFreshDraft(profile, sessions, recommendedDay);
+}
+
+function countCompletedSets(list: DraftExercise[]): number {
+  return list.reduce((acc, ex) => acc + ex.sets.filter((s) => s.completed).length, 0);
+}
+
 export const WorkoutView: React.FC<WorkoutViewProps> = ({
   profile,
   bests,
@@ -91,20 +185,17 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     return lastStrength?.routineKey === 'dayA' ? 'dayB' : 'dayA';
   }, [sessions, profile.id]);
 
-  const [strengthDay, setStrengthDay] = useState<'dayA' | 'dayB'>(recommendedStrengthDay);
-  const [routineKey, setRoutineKey] = useState<RoutineKey>(recommendedStrengthDay);
-  const [draftExercises, setDraftExercises] = useState<DraftExercise[]>([]);
+  // Persistent multi-block active workout draft (survives block switches, tab switches, Spotify, refresh)
+  const [workoutDraft, setWorkoutDraft] = useState<PersistedWorkoutDraft>(() =>
+    loadOrCreateDraft(profile, sessions, recommendedStrengthDay)
+  );
+  const draftRef = useRef<PersistedWorkoutDraft>(workoutDraft);
+  draftRef.current = workoutDraft;
+
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [showInlineGifs, setShowInlineGifs] = useState<boolean>(true);
   const [showAddLift, setShowAddLift] = useState<boolean>(false);
   const [addLiftFilter, setAddLiftFilter] = useState<ExerciseCategory | 'all'>('all');
-
-  // 60-minute Session Clock
-  const [sessionSec, setSessionSec] = useState<number>(0);
-  const [sessionRunning, setSessionRunning] = useState<boolean>(false);
-
-  // Automatic Rest Timer
-  const [restRemaining, setRestRemaining] = useState<number>(0);
-  const [restActive, setRestActive] = useState<boolean>(false);
 
   // Mid-workout Lift Rank-Up Toast
   const [liftRankToast, setLiftRankToast] = useState<{
@@ -113,72 +204,69 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     cr: number;
   } | null>(null);
 
-  // Finish session state
-  const [notes, setNotes] = useState<string>('');
   const [statusError, setStatusError] = useState<string>('');
 
-  const getStarterWeight = (ex: Exercise): number => {
-    if (ex.scoringType !== 'weighted' && ex.scoringType !== 'timed_carry') return 0;
-    const isFemale = profile.sexStandard === 'female';
-    if (ex.id === 'forearm-armor') return isFemale ? 4 : 6;
-    if (ex.id === 'reverse-wrist-curl') return isFemale ? 4 : 8;
-    if (ex.id === 'face-pulls') return isFemale ? 20 : 30;
-    if (ex.id === 'farmers-carry') return isFemale ? 25 : 50;
-    if (ex.id === 'lat-pulldown') return isFemale ? 50 : 85;
-    if (ex.id === 'cable-scap-pull') return isFemale ? 35 : 55;
-    if (ex.id === 'goblet-split-squat') return isFemale ? 15 : 30;
-    if (ex.id === 'hip-thrust') return isFemale ? 65 : 95;
-    return isFemale ? 25 : 45;
-  };
+  // Load independent saved draft when switching profiles (Kyle <-> Candice)
+  const prevProfileIdRef = useRef<string>(profile.id);
+  useEffect(() => {
+    if (prevProfileIdRef.current !== profile.id) {
+      saveWorkoutDraft(draftRef.current);
+      prevProfileIdRef.current = profile.id;
+      const loaded = loadOrCreateDraft(profile, sessions, recommendedStrengthDay);
+      setWorkoutDraft(loaded);
+      setStatusError('');
+      setNowMs(Date.now());
+    }
+  }, [profile, sessions, recommendedStrengthDay]);
 
-  // Build smart initial draft from last session or exercise defaults
-  const buildDraftForRoutine = (key: RoutineKey): DraftExercise[] => {
-    const isBeginner = profile.trainingLevel === 'beginner';
-    const ids =
-      key === 'custom'
-        ? isBeginner
-          ? ['lat-pulldown', 'incline-pushup', 'goblet-split-squat']
-          : ['pull-ups', 'incline-db-bench', 'bulgarian-split-squat']
-        : isBeginner
-          ? ROUTINE_PRESETS[key].beginnerExerciseIds
-          : ROUTINE_PRESETS[key].exerciseIds;
+  // If user toggles Mode: Rx <-> Beginner, swap ONLY unchecked exercises so completed sets are never lost
+  useEffect(() => {
+    if (workoutDraft.profileId !== profile.id) return;
+    if (workoutDraft.trainingLevel === profile.trainingLevel) return;
 
-    const profileSessions = sessions.filter((s) => s.profileId === profile.id);
+    setWorkoutDraft((prev) => {
+      const rebuildPreservingCompleted = (key: BlockDraftKey): DraftExercise[] => {
+        const existing = prev.blocks[key];
+        const fresh = buildBlockDraft(key, profile, sessions);
+        const completedExisting = existing.filter((d) => d.sets.some((s) => s.completed));
+        if (completedExisting.length === 0) return fresh;
+        // Keep every exercise that already has completed sets, and append non-duplicate fresh exercises
+        const keptIds = new Set(completedExisting.map((d) => d.exerciseId));
+        return [...completedExisting, ...fresh.filter((d) => !keptIds.has(d.exerciseId))];
+      };
 
-    return ids.map((id) => {
-      const ex = EXERCISE_MAP[id];
-      const lastLogged = profileSessions
-        .flatMap((s) => s.exercises)
-        .find((le) => le.exerciseId === id);
-
-      const defaultRepNum = parseInt(ex.defaultReps, 10) || 10;
-      const setsCount = ex.defaultSets;
-      const sets: SetEntry[] = Array.from({ length: setsCount }, (_, idx) => {
-        const prev = lastLogged?.sets[idx] ?? lastLogged?.sets[0];
-        const initialWeight = prev ? prev.weight : getStarterWeight(ex);
-        return {
-          id: makeUid(),
-          weight: initialWeight,
-          reps: prev ? prev.reps : defaultRepNum,
-          completed: false,
-        };
-      });
-
-      return { exerciseId: id, sets };
+      return {
+        ...prev,
+        trainingLevel: profile.trainingLevel,
+        blocks: {
+          ...prev.blocks,
+          dayA: rebuildPreservingCompleted('dayA'),
+          dayB: rebuildPreservingCompleted('dayB'),
+        },
+        updatedAtMs: Date.now(),
+      };
     });
-  };
+  }, [profile, sessions, workoutDraft.profileId, workoutDraft.trainingLevel]);
 
-  // Keep default strength day synced to whichever day is Up Next when switching profiles
+  // Persist active draft immediately on every edit + on app background / Spotify switch
   useEffect(() => {
-    setStrengthDay(recommendedStrengthDay);
-    setRoutineKey((prev) => (prev === 'dayA' || prev === 'dayB' ? recommendedStrengthDay : prev));
-  }, [profile.id, recommendedStrengthDay]);
+    saveWorkoutDraft(workoutDraft);
+  }, [workoutDraft]);
 
   useEffect(() => {
-    setDraftExercises(buildDraftForRoutine(routineKey));
-    setStatusError('');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routineKey, profile.id, profile.trainingLevel]);
+    const flushAndSync = () => {
+      saveWorkoutDraft(draftRef.current);
+      if (document.visibilityState === 'visible') {
+        setNowMs(Date.now());
+      }
+    };
+    document.addEventListener('visibilitychange', flushAndSync);
+    window.addEventListener('pagehide', flushAndSync);
+    return () => {
+      document.removeEventListener('visibilitychange', flushAndSync);
+      window.removeEventListener('pagehide', flushAndSync);
+    };
+  }, []);
 
   // Auto-dismiss lift rank-up toast after 3.4s
   useEffect(() => {
@@ -187,33 +275,95 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     return () => window.clearTimeout(t);
   }, [liftRankToast]);
 
-  // Session stopwatch ticker
-  useEffect(() => {
-    if (!sessionRunning) return;
-    const t = window.setInterval(() => setSessionSec((s) => s + 1), 1000);
-    return () => window.clearInterval(t);
-  }, [sessionRunning]);
+  // Wall-clock accurate ticker for 60-min session stopwatch + rest countdown (Spotify / sleep proof!)
+  const sessionRunning = workoutDraft.clockStartedAtMs !== null;
+  const hasActiveRest = workoutDraft.restEndsAtMs !== null;
 
-  // Rest countdown ticker
   useEffect(() => {
-    if (!restActive) return;
-    if (restRemaining <= 0) {
-      setRestActive(false);
-      playRestCompleteTone();
-      return;
-    }
-    const t = window.setInterval(() => {
-      setRestRemaining((prev) => {
-        if (prev <= 1) {
-          setRestActive(false);
-          playRestCompleteTone();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    if (!sessionRunning && !hasActiveRest) return;
+    setNowMs(Date.now());
+    const t = window.setInterval(() => setNowMs(Date.now()), 500);
     return () => window.clearInterval(t);
-  }, [restActive, restRemaining]);
+  }, [sessionRunning, hasActiveRest]);
+
+  const sessionSec =
+    workoutDraft.clockBaseSec +
+    (workoutDraft.clockStartedAtMs
+      ? Math.max(0, Math.floor((nowMs - workoutDraft.clockStartedAtMs) / 1000))
+      : 0);
+
+  const restRemaining = workoutDraft.restEndsAtMs
+    ? Math.max(0, Math.ceil((workoutDraft.restEndsAtMs - nowMs) / 1000))
+    : 0;
+
+  // Trigger rest chime cleanly when countdown hits 0 (only if user is actively in app, not 10m later)
+  useEffect(() => {
+    if (workoutDraft.restEndsAtMs === null) return;
+    if (nowMs >= workoutDraft.restEndsAtMs) {
+      const overdueMs = nowMs - workoutDraft.restEndsAtMs;
+      if (overdueMs < 4000) {
+        playRestCompleteTone();
+      }
+      setWorkoutDraft((prev) => ({ ...prev, restEndsAtMs: null, updatedAtMs: Date.now() }));
+    }
+  }, [nowMs, workoutDraft.restEndsAtMs]);
+
+  const routineKey = workoutDraft.activeBlock;
+  const strengthDay = workoutDraft.strengthDay;
+  const draftExercises = workoutDraft.blocks[routineKey];
+  const notes = workoutDraft.notes;
+
+  const updateCurrentBlockExercises = (updater: (prev: DraftExercise[]) => DraftExercise[]) => {
+    setWorkoutDraft((prev) => ({
+      ...prev,
+      blocks: {
+        ...prev.blocks,
+        [prev.activeBlock]: updater(prev.blocks[prev.activeBlock]),
+      },
+      updatedAtMs: Date.now(),
+    }));
+  };
+
+  const toggleClock = () => {
+    const now = Date.now();
+    setNowMs(now);
+    setWorkoutDraft((prev) => {
+      if (prev.clockStartedAtMs !== null) {
+        const elapsed = prev.clockBaseSec + Math.max(0, Math.floor((now - prev.clockStartedAtMs) / 1000));
+        return { ...prev, clockBaseSec: elapsed, clockStartedAtMs: null, updatedAtMs: now };
+      }
+      return { ...prev, clockStartedAtMs: now, updatedAtMs: now };
+    });
+  };
+
+  const resetClock = () => {
+    const now = Date.now();
+    setNowMs(now);
+    setWorkoutDraft((prev) => ({
+      ...prev,
+      clockBaseSec: 0,
+      clockStartedAtMs: null,
+      updatedAtMs: now,
+    }));
+  };
+
+  const adjustRestBy = (deltaSec: number) => {
+    const now = Date.now();
+    setNowMs(now);
+    setWorkoutDraft((prev) => {
+      const baseEnd = Math.max(now, prev.restEndsAtMs ?? now);
+      const nextEnd = baseEnd + deltaSec * 1000;
+      return {
+        ...prev,
+        restEndsAtMs: nextEnd <= now ? null : nextEnd,
+        updatedAtMs: now,
+      };
+    });
+  };
+
+  const skipRest = () => {
+    setWorkoutDraft((prev) => ({ ...prev, restEndsAtMs: null, updatedAtMs: Date.now() }));
+  };
 
   const updateSet = (
     exIndex: number,
@@ -221,23 +371,38 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     patch: Partial<SetEntry>,
     triggerRestSec?: number
   ) => {
-    setDraftExercises((prev) =>
-      prev.map((item, ei) => {
+    const now = Date.now();
+    if (patch.completed === true) setNowMs(now);
+
+    setWorkoutDraft((prev) => {
+      const blockList = prev.blocks[prev.activeBlock];
+      const nextBlockList = blockList.map((item, ei) => {
         if (ei !== exIndex) return item;
         return {
           ...item,
           sets: item.sets.map((s, si) => (si === setIndex ? { ...s, ...patch } : s)),
         };
-      })
-    );
+      });
+
+      const startClock = patch.completed === true && prev.clockStartedAtMs === null;
+      const nextRestEnd =
+        patch.completed === true && triggerRestSec && triggerRestSec > 0
+          ? now + triggerRestSec * 1000
+          : prev.restEndsAtMs;
+
+      return {
+        ...prev,
+        blocks: {
+          ...prev.blocks,
+          [prev.activeBlock]: nextBlockList,
+        },
+        clockStartedAtMs: startClock ? now : prev.clockStartedAtMs,
+        restEndsAtMs: nextRestEnd,
+        updatedAtMs: now,
+      };
+    });
 
     if (patch.completed === true) {
-      if (!sessionRunning) setSessionRunning(true);
-      if (triggerRestSec && triggerRestSec > 0) {
-        setRestRemaining(triggerRestSec);
-        setRestActive(true);
-      }
-
       // Check if this completed set just promoted this exercise to a new WoW rank!
       const targetDraft = draftExercises[exIndex];
       const ex = targetDraft ? EXERCISE_MAP[targetDraft.exerciseId] : undefined;
@@ -260,7 +425,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   };
 
   const addSetToExercise = (exIndex: number) => {
-    setDraftExercises((prev) =>
+    updateCurrentBlockExercises((prev) =>
       prev.map((item, ei) => {
         if (ei !== exIndex) return item;
         const last = item.sets[item.sets.length - 1];
@@ -281,7 +446,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   };
 
   const removeSetFromExercise = (exIndex: number, setIndex: number) => {
-    setDraftExercises((prev) =>
+    updateCurrentBlockExercises((prev) =>
       prev.map((item, ei) => {
         if (ei !== exIndex || item.sets.length <= 1) return item;
         return {
@@ -300,17 +465,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       return;
     }
     const defaultRepNum = parseInt(ex.defaultReps, 10) || 10;
-    const initWeight =
-      ex.scoringType === 'weighted' || ex.scoringType === 'timed_carry'
-        ? ex.id === 'farmers-carry'
-          ? profile.sexStandard === 'male'
-            ? 50
-            : 30
-          : profile.sexStandard === 'male'
-            ? 45
-            : 25
-        : 0;
-    setDraftExercises((prev) => [
+    const initWeight = getStarterWeightForProfile(ex, profile);
+    updateCurrentBlockExercises((prev) => [
       ...prev,
       {
         exerciseId,
@@ -326,7 +482,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   };
 
   const removeExercise = (exIndex: number) => {
-    setDraftExercises((prev) => prev.filter((_, i) => i !== exIndex));
+    updateCurrentBlockExercises((prev) => prev.filter((_, i) => i !== exIndex));
   };
 
   const swapExerciseVariation = (exIndex: number, targetId: string) => {
@@ -338,7 +494,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       .find((le) => le.exerciseId === targetId);
     const defaultRepNum = parseInt(targetEx.defaultReps, 10) || 10;
 
-    setDraftExercises((prev) =>
+    updateCurrentBlockExercises((prev) =>
       prev.map((item, idx) => {
         if (idx !== exIndex) return item;
         return {
@@ -347,7 +503,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             const prevSet = lastLogged?.sets[sIdx] ?? lastLogged?.sets[0];
             return {
               id: makeUid(),
-              weight: prevSet ? prevSet.weight : getStarterWeight(targetEx),
+              weight: prevSet ? prevSet.weight : getStarterWeightForProfile(targetEx, profile),
               reps: prevSet ? prevSet.reps : defaultRepNum,
               completed: false,
             };
@@ -357,64 +513,126 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     );
   };
 
-  const completedSetsCount = useMemo(
-    () => draftExercises.reduce((acc, ex) => acc + ex.sets.filter((s) => s.completed).length, 0),
-    [draftExercises]
+  // Live banked completion metrics across ALL blocks (Mobility + Day A + Day B + Cardio)
+  const blockDoneCounts = useMemo(
+    () => ({
+      mobility: countCompletedSets(workoutDraft.blocks.mobility),
+      dayA: countCompletedSets(workoutDraft.blocks.dayA),
+      dayB: countCompletedSets(workoutDraft.blocks.dayB),
+      cardio: countCompletedSets(workoutDraft.blocks.cardio),
+    }),
+    [workoutDraft.blocks]
   );
 
-  const totalSetsCount = useMemo(
+  const strengthDoneCount = blockDoneCounts.dayA + blockDoneCounts.dayB;
+
+  const allCompletedSetsCount =
+    blockDoneCounts.mobility +
+    blockDoneCounts.dayA +
+    blockDoneCounts.dayB +
+    blockDoneCounts.cardio;
+
+  const currentBlockTotalSets = useMemo(
     () => draftExercises.reduce((acc, ex) => acc + ex.sets.length, 0),
     [draftExercises]
   );
 
-  const liveVolumeLbs = useMemo(
-    () => computeSessionVolumeLbs(draftExercises, profile.bodyweightLbs),
-    [draftExercises, profile.bodyweightLbs]
-  );
+  const liveVolumeLbs = useMemo(() => {
+    const allBlockExercises = ALL_BLOCK_KEYS.flatMap((k) => workoutDraft.blocks[k]);
+    return computeSessionVolumeLbs(allBlockExercises, profile.bodyweightLbs);
+  }, [workoutDraft.blocks, profile.bodyweightLbs]);
+
+  const bankedBlockSummary = useMemo(() => {
+    const parts: string[] = [];
+    if (blockDoneCounts.mobility > 0) parts.push(`Mobility (${blockDoneCounts.mobility})`);
+    if (blockDoneCounts.dayA > 0) parts.push(`Day A (${blockDoneCounts.dayA})`);
+    if (blockDoneCounts.dayB > 0) parts.push(`Day B (${blockDoneCounts.dayB})`);
+    if (blockDoneCounts.cardio > 0) parts.push(`Cardio (${blockDoneCounts.cardio})`);
+    return parts;
+  }, [blockDoneCounts]);
 
   const handleFinishSession = () => {
-    if (completedSetsCount === 0) {
+    if (allCompletedSetsCount === 0) {
       setStatusError('Check off at least 1 completed set before locking in the session.');
       return;
     }
 
-    const loggedExercises: LoggedExercise[] = draftExercises
-      .map((item): LoggedExercise | null => {
-        const ex = EXERCISE_MAP[item.exerciseId];
+    // Batch-collect ALL completed sets across Block 1 (Mobility), Block 2 (Day A/B), and Block 3 (Cardio)
+    const mergedByExercise = new Map<string, SetEntry[]>();
+    const exerciseOrder: string[] = [];
+    for (const key of ALL_BLOCK_KEYS) {
+      for (const item of workoutDraft.blocks[key]) {
         const doneSets = item.sets.filter((s) => s.completed);
-        if (doneSets.length === 0) return null;
+        if (doneSets.length === 0) continue;
+        if (!mergedByExercise.has(item.exerciseId)) {
+          mergedByExercise.set(item.exerciseId, [...doneSets]);
+          exerciseOrder.push(item.exerciseId);
+        } else {
+          mergedByExercise.get(item.exerciseId)!.push(...doneSets);
+        }
+      }
+    }
 
-        let bestE1RM = 0;
-        let achievedCR = 0;
-        if (ex && ex.scoringType !== 'completion') {
-          for (const s of doneSets) {
-            const e1rm = computeSetE1RMLbs(ex, s.weight, s.reps, profile.bodyweightLbs);
-            const cr = computeExerciseCR(ex, e1rm, profile);
-            if (cr > achievedCR || (cr === achievedCR && e1rm > bestE1RM)) {
-              bestE1RM = e1rm;
-              achievedCR = cr;
-            }
+    const loggedExercises: LoggedExercise[] = exerciseOrder.map((exerciseId) => {
+      const ex = EXERCISE_MAP[exerciseId];
+      const doneSets = mergedByExercise.get(exerciseId)!;
+      let bestE1RM = 0;
+      let achievedCR = 0;
+      if (ex && ex.scoringType !== 'completion') {
+        for (const s of doneSets) {
+          const e1rm = computeSetE1RMLbs(ex, s.weight, s.reps, profile.bodyweightLbs);
+          const cr = computeExerciseCR(ex, e1rm, profile);
+          if (cr > achievedCR || (cr === achievedCR && e1rm > bestE1RM)) {
+            bestE1RM = e1rm;
+            achievedCR = cr;
           }
         }
-        return {
-          exerciseId: item.exerciseId,
-          sets: doneSets,
-          bestE1RM: bestE1RM > 0 ? Math.round(bestE1RM * 10) / 10 : undefined,
-          achievedCR: achievedCR > 0 ? achievedCR : undefined,
-        };
-      })
-      .filter((x): x is LoggedExercise => x !== null);
+      }
+      return {
+        exerciseId,
+        sets: doneSets,
+        bestE1RM: bestE1RM > 0 ? Math.round(bestE1RM * 10) / 10 : undefined,
+        achievedCR: achievedCR > 0 ? achievedCR : undefined,
+      };
+    });
 
-    const routineLabel =
-      routineKey === 'custom' ? 'Custom Arena Session' : ROUTINE_PRESETS[routineKey].label;
+    // Determine primary routineKey so auto "Up Next: Day A / Day B" advances cleanly
+    let primaryRoutineKey: RoutineKey;
+    if (blockDoneCounts.dayA > 0 && blockDoneCounts.dayA >= blockDoneCounts.dayB) {
+      primaryRoutineKey = 'dayA';
+    } else if (blockDoneCounts.dayB > 0) {
+      primaryRoutineKey = 'dayB';
+    } else if (blockDoneCounts.mobility > 0) {
+      primaryRoutineKey = 'mobility';
+    } else {
+      primaryRoutineKey = 'cardio';
+    }
 
-    const conquestAward = completedSetsCount * 15 + (routineKey === 'mobility' || routineKey === 'cardio' ? 40 : 60);
+    const activeBlocksUsed =
+      (blockDoneCounts.mobility > 0 ? 1 : 0) +
+      (strengthDoneCount > 0 ? 1 : 0) +
+      (blockDoneCounts.cardio > 0 ? 1 : 0);
+
+    let routineLabel: string;
+    if (activeBlocksUsed > 1) {
+      const segs: string[] = [];
+      if (blockDoneCounts.dayA > 0) segs.push('Day A (Pull)');
+      if (blockDoneCounts.dayB > 0) segs.push('Day B (Push/Legs)');
+      if (blockDoneCounts.mobility > 0) segs.push('Mobility');
+      if (blockDoneCounts.cardio > 0) segs.push('Cardio');
+      routineLabel = `Full Session · ${segs.join(' + ')}`;
+    } else {
+      routineLabel = ROUTINE_PRESETS[primaryRoutineKey].label;
+    }
+
+    const conquestAward =
+      allCompletedSetsCount * 15 + (strengthDoneCount > 0 ? 60 : 40) + (activeBlocksUsed >= 3 ? 40 : 0);
 
     onCompleteSession(
       {
         profileId: profile.id,
         dateISO: new Date().toISOString(),
-        routineKey,
+        routineKey: primaryRoutineKey,
         routineLabel,
         durationSec: Math.max(60, sessionSec),
         exercises: loggedExercises,
@@ -424,13 +642,27 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       conquestAward
     );
 
-    // Reset timers & draft checkboxes
-    setSessionRunning(false);
-    setSessionSec(0);
-    setRestActive(false);
-    setRestRemaining(0);
-    setNotes('');
-    setDraftExercises(buildDraftForRoutine(routineKey));
+    // Clear active draft after successful batch save and prep next clean session
+    clearWorkoutDraft(profile.id);
+    const nextDay: 'dayA' | 'dayB' =
+      primaryRoutineKey === 'dayA'
+        ? 'dayB'
+        : primaryRoutineKey === 'dayB'
+          ? 'dayA'
+          : recommendedStrengthDay;
+    setWorkoutDraft(createFreshDraft(profile, sessions, nextDay));
+  };
+
+  const handleDiscardDraft = () => {
+    if (
+      allCompletedSetsCount > 0 &&
+      !window.confirm(`Clear all ${allCompletedSetsCount} unchecked/logged draft sets for ${profile.name}?`)
+    ) {
+      return;
+    }
+    clearWorkoutDraft(profile.id);
+    setWorkoutDraft(createFreshDraft(profile, sessions, recommendedStrengthDay));
+    setStatusError('');
   };
 
   // 60-minute phase indicator (matches the 3 sequential workout blocks)
@@ -440,15 +672,23 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     routineKey === 'mobility' ? 1 : routineKey === 'cardio' ? 3 : 2;
   const isClockLive = sessionRunning || sessionSec > 0;
 
+  const setActiveBlock = (next: BlockDraftKey) => {
+    setWorkoutDraft((prev) => ({
+      ...prev,
+      activeBlock: next,
+      strengthDay: next === 'dayA' || next === 'dayB' ? next : prev.strengthDay,
+      updatedAtMs: Date.now(),
+    }));
+  };
+
   const selectStrengthDay = (day: 'dayA' | 'dayB') => {
-    setStrengthDay(day);
-    setRoutineKey(day);
+    setActiveBlock(day);
   };
 
   const jumpToBlock = (block: 1 | 2 | 3) => {
-    if (block === 1) setRoutineKey('mobility');
-    else if (block === 2) setRoutineKey(strengthDay);
-    else setRoutineKey('cardio');
+    if (block === 1) setActiveBlock('mobility');
+    else if (block === 2) setActiveBlock(strengthDay);
+    else setActiveBlock('cardio');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -499,7 +739,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             <button
               type="button"
               className={`btn-clock ${sessionRunning ? 'is-running' : ''}`}
-              onClick={() => setSessionRunning((r) => !r)}
+              onClick={toggleClock}
             >
               {sessionRunning ? 'Pause' : sessionSec > 0 ? 'Resume' : 'Start'}
             </button>
@@ -509,10 +749,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 className="btn-clock-reset"
                 aria-label="Reset session clock"
                 title="Reset session clock"
-                onClick={() => {
-                  setSessionRunning(false);
-                  setSessionSec(0);
-                }}
+                onClick={resetClock}
               >
                 ↺
               </button>
@@ -538,14 +775,16 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             aria-selected={activeBlockIndex === 1}
             className={`block-pill block-1 ${activeBlockIndex === 1 ? 'is-active' : ''} ${
               isClockLive && clockBlockIndex === 1 ? 'is-clock-now' : ''
-            }`}
-            onClick={() => setRoutineKey('mobility')}
+            } ${blockDoneCounts.mobility > 0 ? 'has-banked' : ''}`}
+            onClick={() => setActiveBlock('mobility')}
           >
             <span className="block-pill-top">
               <span className="block-num">1</span>
               <span className="block-title">Mobility</span>
             </span>
-            <span className="block-sub">10m · Stretch</span>
+            <span className="block-sub">
+              {blockDoneCounts.mobility > 0 ? `✓ ${blockDoneCounts.mobility} saved` : '10m · Stretch'}
+            </span>
           </button>
 
           <button
@@ -554,15 +793,17 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             aria-selected={activeBlockIndex === 2}
             className={`block-pill block-2 ${activeBlockIndex === 2 ? 'is-active' : ''} ${
               isClockLive && clockBlockIndex === 2 ? 'is-clock-now' : ''
-            }`}
-            onClick={() => setRoutineKey(strengthDay)}
+            } ${strengthDoneCount > 0 ? 'has-banked' : ''}`}
+            onClick={() => setActiveBlock(strengthDay)}
           >
             <span className="block-pill-top">
               <span className="block-num">2</span>
               <span className="block-title">Strength</span>
             </span>
             <span className="block-sub">
-              35m · {strengthDay === 'dayA' ? 'Day A' : 'Day B'}
+              {strengthDoneCount > 0
+                ? `✓ ${strengthDoneCount} saved`
+                : `35m · ${strengthDay === 'dayA' ? 'Day A' : 'Day B'}`}
             </span>
           </button>
 
@@ -572,51 +813,35 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             aria-selected={activeBlockIndex === 3}
             className={`block-pill block-3 ${activeBlockIndex === 3 ? 'is-active' : ''} ${
               isClockLive && clockBlockIndex === 3 ? 'is-clock-now' : ''
-            }`}
-            onClick={() => setRoutineKey('cardio')}
+            } ${blockDoneCounts.cardio > 0 ? 'has-banked' : ''}`}
+            onClick={() => setActiveBlock('cardio')}
           >
             <span className="block-pill-top">
               <span className="block-num">3</span>
               <span className="block-title">Cardio</span>
             </span>
-            <span className="block-sub">15m · Finisher</span>
+            <span className="block-sub">
+              {blockDoneCounts.cardio > 0 ? `✓ ${blockDoneCounts.cardio} saved` : '15m · Finisher'}
+            </span>
           </button>
         </div>
       </section>
 
       {/* Floating Thumb-Zone Rest Timer Dock (stays visible while scrolling down exercises) */}
-      {(restActive || restRemaining > 0) && (
+      {(hasActiveRest || restRemaining > 0) && (
         <div className="rest-dock" role="status" aria-live="polite">
           <div className="rest-info">
             <span className="rest-label">Rest</span>
             <strong className="rest-time">{formatClock(restRemaining)}</strong>
           </div>
           <div className="rest-controls">
-            <button
-              type="button"
-              className="btn-mini"
-              onClick={() => setRestRemaining((r) => Math.max(0, r - 15))}
-            >
+            <button type="button" className="btn-mini" onClick={() => adjustRestBy(-15)}>
               -15s
             </button>
-            <button
-              type="button"
-              className="btn-mini"
-              onClick={() => {
-                setRestRemaining((r) => r + 15);
-                setRestActive(true);
-              }}
-            >
+            <button type="button" className="btn-mini" onClick={() => adjustRestBy(15)}>
               +15s
             </button>
-            <button
-              type="button"
-              className="btn-mini btn-mini-skip"
-              onClick={() => {
-                setRestActive(false);
-                setRestRemaining(0);
-              }}
-            >
+            <button type="button" className="btn-mini btn-mini-skip" onClick={skipRest}>
               Skip
             </button>
           </div>
@@ -1028,13 +1253,21 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         })}
       </section>
 
-      {/* Finish Session */}
+      {/* Finish Session (Logs ALL banked blocks in one batch) */}
       <section className="finish-panel">
+        {bankedBlockSummary.length > 0 && (
+          <div className="banked-banner">
+            <span className="banked-label">Auto-Saved Progress</span>
+            <span className="banked-blocks">{bankedBlockSummary.join(' · ')}</span>
+          </div>
+        )}
+
         <div className="finish-stats">
           <div>
-            <span className="meta-label">Completed Sets</span>
+            <span className="meta-label">Total Sets Done</span>
             <strong className="finish-val">
-              {completedSetsCount} / {totalSetsCount}
+              {allCompletedSetsCount}
+              {bankedBlockSummary.length <= 1 ? ` / ${currentBlockTotalSets}` : ''}
             </strong>
           </div>
           <div>
@@ -1057,7 +1290,13 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             className="text-input"
             placeholder="e.g. Felt strong on pull-ups, 12% incline walk with Candice"
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) =>
+              setWorkoutDraft((prev) => ({
+                ...prev,
+                notes: e.target.value,
+                updatedAtMs: Date.now(),
+              }))
+            }
           />
         </div>
 
@@ -1080,8 +1319,16 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         )}
 
         <button type="button" className="btn-primary btn-full" onClick={handleFinishSession}>
-          Lock In Session &amp; Update Arena Rating
+          {bankedBlockSummary.length > 1
+            ? `Lock In Full Session (${allCompletedSetsCount} Sets) & Update Arena`
+            : 'Lock In Session & Update Arena Rating'}
         </button>
+
+        {(allCompletedSetsCount > 0 || sessionSec > 0) && (
+          <button type="button" className="btn-ghost btn-clear-draft" onClick={handleDiscardDraft}>
+            Clear Active Draft
+          </button>
+        )}
       </section>
     </div>
   );

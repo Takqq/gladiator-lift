@@ -1,6 +1,82 @@
-import { AppState, Profile } from '../types';
+import { AppState, Profile, SetEntry, TrainingLevel } from '../types';
 
 const STORAGE_KEY = 'gladiator_lift_state_v1';
+const DRAFT_KEY_PREFIX = 'gladiator_lift_active_draft_v1_';
+
+export type BlockDraftKey = 'mobility' | 'dayA' | 'dayB' | 'cardio';
+
+export interface DraftExercise {
+  exerciseId: string;
+  sets: SetEntry[];
+}
+
+export interface PersistedWorkoutDraft {
+  profileId: string;
+  trainingLevel: TrainingLevel;
+  activeBlock: BlockDraftKey;
+  strengthDay: 'dayA' | 'dayB';
+  blocks: Record<BlockDraftKey, DraftExercise[]>;
+  clockBaseSec: number;
+  clockStartedAtMs: number | null;
+  restEndsAtMs: number | null;
+  notes: string;
+  updatedAtMs: number;
+}
+
+export function loadWorkoutDraft(profileId: string): PersistedWorkoutDraft | null {
+  try {
+    const raw = localStorage.getItem(`${DRAFT_KEY_PREFIX}${profileId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedWorkoutDraft>;
+    if (
+      !parsed ||
+      parsed.profileId !== profileId ||
+      !parsed.blocks ||
+      !Array.isArray(parsed.blocks.mobility) ||
+      !Array.isArray(parsed.blocks.dayA) ||
+      !Array.isArray(parsed.blocks.dayB) ||
+      !Array.isArray(parsed.blocks.cardio)
+    ) {
+      return null;
+    }
+    return {
+      profileId,
+      trainingLevel: parsed.trainingLevel === 'beginner' ? 'beginner' : 'standard',
+      activeBlock:
+        parsed.activeBlock === 'mobility' ||
+        parsed.activeBlock === 'dayA' ||
+        parsed.activeBlock === 'dayB' ||
+        parsed.activeBlock === 'cardio'
+          ? parsed.activeBlock
+          : 'dayA',
+      strengthDay: parsed.strengthDay === 'dayB' ? 'dayB' : 'dayA',
+      blocks: parsed.blocks,
+      clockBaseSec: typeof parsed.clockBaseSec === 'number' && parsed.clockBaseSec >= 0 ? parsed.clockBaseSec : 0,
+      clockStartedAtMs: typeof parsed.clockStartedAtMs === 'number' ? parsed.clockStartedAtMs : null,
+      restEndsAtMs: typeof parsed.restEndsAtMs === 'number' ? parsed.restEndsAtMs : null,
+      notes: typeof parsed.notes === 'string' ? parsed.notes : '',
+      updatedAtMs: typeof parsed.updatedAtMs === 'number' ? parsed.updatedAtMs : Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveWorkoutDraft(draft: PersistedWorkoutDraft): void {
+  try {
+    localStorage.setItem(`${DRAFT_KEY_PREFIX}${draft.profileId}`, JSON.stringify(draft));
+  } catch {
+    // Ignore storage quota errors gracefully
+  }
+}
+
+export function clearWorkoutDraft(profileId: string): void {
+  try {
+    localStorage.removeItem(`${DRAFT_KEY_PREFIX}${profileId}`);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export const DEFAULT_PROFILES: Profile[] = [
   {

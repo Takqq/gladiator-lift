@@ -858,6 +858,55 @@ img {
   text-transform: uppercase;
 }
 
+.block-pill.block-1.has-banked .block-sub {
+  color: var(--cat-mobility);
+  font-weight: 600;
+}
+
+.block-pill.block-2.has-banked .block-sub {
+  color: var(--crimson-bright);
+  font-weight: 600;
+}
+
+.block-pill.block-3.has-banked .block-sub {
+  color: var(--cat-cardio);
+  font-weight: 600;
+}
+
+.banked-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--cat-mobility);
+  border-radius: var(--r-xs);
+  font-size: 12px;
+}
+
+.banked-label {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--cat-mobility);
+}
+
+.banked-blocks {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-clear-draft {
+  width: 100%;
+  min-height: 36px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
 .add-lift-drawer {
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
