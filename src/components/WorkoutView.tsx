@@ -575,46 +575,46 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             <span className="block-sub">15m · Finisher</span>
           </button>
         </div>
-
-        {/* Active Rest Timer Banner */}
-        {(restActive || restRemaining > 0) && (
-          <div className="rest-banner" role="status" aria-live="polite">
-            <div className="rest-info">
-              <span className="rest-label">Rest</span>
-              <strong className="rest-time">{formatClock(restRemaining)}</strong>
-            </div>
-            <div className="rest-controls">
-              <button
-                type="button"
-                className="btn-mini"
-                onClick={() => setRestRemaining((r) => Math.max(0, r - 15))}
-              >
-                -15s
-              </button>
-              <button
-                type="button"
-                className="btn-mini"
-                onClick={() => {
-                  setRestRemaining((r) => r + 15);
-                  setRestActive(true);
-                }}
-              >
-                +15s
-              </button>
-              <button
-                type="button"
-                className="btn-mini"
-                onClick={() => {
-                  setRestActive(false);
-                  setRestRemaining(0);
-                }}
-              >
-                Skip
-              </button>
-            </div>
-          </div>
-        )}
       </section>
+
+      {/* Floating Thumb-Zone Rest Timer Dock (stays visible while scrolling down exercises) */}
+      {(restActive || restRemaining > 0) && (
+        <div className="rest-dock" role="status" aria-live="polite">
+          <div className="rest-info">
+            <span className="rest-label">Rest</span>
+            <strong className="rest-time">{formatClock(restRemaining)}</strong>
+          </div>
+          <div className="rest-controls">
+            <button
+              type="button"
+              className="btn-mini"
+              onClick={() => setRestRemaining((r) => Math.max(0, r - 15))}
+            >
+              -15s
+            </button>
+            <button
+              type="button"
+              className="btn-mini"
+              onClick={() => {
+                setRestRemaining((r) => r + 15);
+                setRestActive(true);
+              }}
+            >
+              +15s
+            </button>
+            <button
+              type="button"
+              className="btn-mini btn-mini-skip"
+              onClick={() => {
+                setRestActive(false);
+                setRestRemaining(0);
+              }}
+            >
+              Skip
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Strength Day A/B Selector (when on Block 2) + Compact Single-Row Utility Strip */}
       <section className="routine-bar">
@@ -759,27 +759,40 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           return (
             <article key={ex.id} className="exercise-card">
               <div className="exercise-head">
-                <div className="exercise-title-group">
-                  {!isCompletionOnly && <RankCrest rank={displayRank} size={40} />}
-                  <div>
-                    <div className="exercise-kicker">
-                      <span>{ex.targetMuscles}</span>
-                      {ex.isBeginnerVariation && <span className="beginner-tag">BEGINNER</span>}
-                      {isNewPR && <span className="pr-tag">NEW PR</span>}
-                    </div>
-                    <h3 className="exercise-name">{ex.name}</h3>
-                    <div className="exercise-subline">
-                      <span>Target: {ex.defaultSets} × {ex.defaultReps}</span>
-                      <span>·</span>
-                      <span>
-                        {isCompletionOnly
-                          ? 'Conquest XP'
-                          : prevBest
-                            ? `Best: ${displayRank.shortName} (${prevBest.cr} CR)`
-                            : 'Unranked (Log set to place)'}
-                      </span>
+                <div className="exercise-head-top">
+                  <div className="exercise-title-group">
+                    {!isCompletionOnly && <RankCrest rank={displayRank} size={38} />}
+                    <div className="exercise-title-copy">
+                      <div className="exercise-kicker">
+                        <span>{ex.targetMuscles}</span>
+                        {ex.isBeginnerVariation && <span className="beginner-tag">BEGINNER</span>}
+                        {isNewPR && <span className="pr-tag">NEW PR</span>}
+                      </div>
+                      <h3 className="exercise-name">{ex.name}</h3>
+                      <div className="exercise-subline">
+                        <span>Target: {ex.defaultSets} × {ex.defaultReps}</span>
+                        <span>·</span>
+                        <span>
+                          {isCompletionOnly
+                            ? 'Conquest XP'
+                            : prevBest
+                              ? `Best: ${displayRank.shortName} (${prevBest.cr} CR)`
+                              : 'Unranked'}
+                        </span>
+                      </div>
                     </div>
                   </div>
+                  {draftExercises.length > 1 && (
+                    <button
+                      type="button"
+                      className="btn-icon-subtle exercise-remove-btn"
+                      onClick={() => removeExercise(exIdx)}
+                      aria-label={`Remove ${ex.name}`}
+                      title="Remove from session"
+                    >
+                      ✕
+                    </button>
+                  )}
                 </div>
 
                 <div className="exercise-head-actions">
@@ -801,17 +814,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   >
                     Form &amp; Ranks
                   </button>
-                  {draftExercises.length > 1 && (
-                    <button
-                      type="button"
-                      className="btn-icon-subtle"
-                      onClick={() => removeExercise(exIdx)}
-                      aria-label={`Remove ${ex.name}`}
-                      title="Remove from session"
-                    >
-                      ✕
-                    </button>
-                  )}
                 </div>
               </div>
 

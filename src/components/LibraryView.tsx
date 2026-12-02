@@ -84,7 +84,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <section className="empty-state-card">
           <h2>No matching exercises</h2>
           <p>
-            No exercise matched "{query}". Clear the search filter to browse all 21 form loops.
+            No exercise matched "{query}". Clear the search filter to browse all {EXERCISES.length}{' '}
+            form loops.
           </p>
           <button
             type="button"
