@@ -1822,6 +1822,78 @@ def render_hip_thrust():
     return save_gif("hip-thrust.gif", frames)
 
 
+def render_twist_stance():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        # Smooth sink into low twist stance -> hold isometric torque -> slight reset
+        p, phase, tens = rep_wave(u, 0.30, 0.72)
+        phase_lbl = "TWIST" if phase == "DRIVE" else ("HOLD" if phase == "HOLD" else "RESET")
+        img, draw = make_base_frame(
+            "Twist Stance (Tendon Hold)",
+            phase_lbl,
+            "Feet planted · Rotate hips & chest · Active leg tension",
+            u,
+            tens,
+        )
+
+        floor_y = 402
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=5)
+
+        # Planted feet (staggered cross-stance: rear foot crossed behind front foot)
+        front_foot = (412, floor_y - 8)
+        rear_foot = (316, floor_y - 12)  # ball of rear foot planted behind
+
+        # Hips sink low and shift slightly forward over planted front leg as torso twists
+        hip = (lerp(362, 376, p), lerp(258, 306, p))
+        shoulder = (lerp(362, 390, p), lerp(152, 206, p))
+
+        # Rear leg (dim, tucked behind front calf in classic twist stance / Xie Bu)
+        rk_a = solve_ik_2d(hip, rear_foot, 92, 92, flip=1)
+        rk_b = solve_ik_2d(hip, rear_foot, 92, 92, flip=-1)
+        rear_knee = rk_a if rk_a[0] > rk_b[0] else rk_b
+        draw_limb(draw, hip, rear_knee, 19, BODY_DIM)
+        draw_limb(draw, rear_knee, rear_foot, 15, BODY_DIM)
+        draw.line([(rear_foot[0] - 12, floor_y - 5), (rear_foot[0] + 18, floor_y - 5)], fill=BODY_DIM, width=9)
+
+        # Front loaded leg (crimson tendon activation across quad -> knee -> Achilles)
+        fk_a = solve_ik_2d(hip, front_foot, 96, 96, flip=1)
+        fk_b = solve_ik_2d(hip, front_foot, 96, 96, flip=-1)
+        front_knee = fk_a if fk_a[0] > fk_b[0] else fk_b
+
+        tendon_col = blend_color(BODY, CRIMSON, 0.25 + 0.75 * tens)
+        draw_limb(draw, hip, front_knee, 22, tendon_col)
+        draw_limb(draw, front_knee, front_foot, 17, tendon_col)
+        # Planted flat front foot
+        draw.line([(front_foot[0] - 10, floor_y - 4), (front_foot[0] + 28, floor_y - 4)], fill=BODY, width=10)
+
+        # Highlight patellar & Achilles tendon rings during isometric torque hold
+        if tens > 0.25:
+            fkx, fky = int(front_knee[0]), int(front_knee[1])
+            fax, fay = int(front_foot[0]), int(front_foot[1])
+            draw.ellipse([fkx - 16, fky - 16, fkx + 16, fky + 16], outline=CRIMSON_BRIGHT, width=3)
+            draw.ellipse([fax - 12, fay - 12, fax + 12, fay + 12], outline=CRIMSON_BRIGHT, width=3)
+
+        # Upright rotated torso (twist hips + chest toward right)
+        draw_limb(draw, hip, shoulder, 30, BODY, outline_joint=False)
+        draw_head(draw, (shoulder[0] + lerp(2, 10, p), shoulder[1] - 32), 20)
+
+        # Rotated arms showing clear chest twist (lead arm sweeps right, trail arm crosses front)
+        lead_hand = (shoulder[0] + lerp(48, 92, p), shoulder[1] + lerp(16, -6, p))
+        trail_hand = (shoulder[0] - lerp(44, 62, p), shoulder[1] + lerp(24, 18, p))
+        draw_limb(draw, shoulder, trail_hand, 13, BODY_DIM)
+        draw_limb(draw, shoulder, lead_hand, 14, BODY)
+
+        # Curved rotational torque indicator around hips/knees
+        arc_y = int(hip[1] - 18)
+        draw.arc([294, arc_y - 18, 466, arc_y + 22], start=10, end=170, fill=CRIMSON_BRIGHT, width=4)
+        draw_arrow(draw, (452, arc_y + 4), (476, arc_y - 4), CRIMSON_BRIGHT, 4)
+
+        frames.append(img)
+    return save_gif("twist-stance.gif", frames)
+
+
 def main():
     jobs = [
         ("pull-ups.gif", render_pull_ups),
@@ -1841,6 +1913,7 @@ def main():
         ("bulgarian-split-squat.gif", render_bulgarian_split_squat),
         ("goblet-split-squat.gif", render_goblet_split_squat),
         ("hip-thrust.gif", render_hip_thrust),
+        ("twist-stance.gif", render_twist_stance),
         ("hamstring-curl.gif", render_hamstring_curl),
         ("face-pulls.gif", render_face_pulls),
         ("external-rotation.gif", render_external_rotation),
