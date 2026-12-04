@@ -689,9 +689,9 @@ export const EXERCISES: Exercise[] = [
     targetMuscles: 'Quads, Patellar Tendon, Hip Rotators, Achilles & Ankle',
     climbingTransfer: 'Builds active rotational knee and ankle resilience for drop-knees, back-steps, and twisted heel-hooks.',
     cues: [
-      'Drop into a low staggered stance with both feet planted firmly, then rotate hips and chest fully to one side.',
-      'Keep active muscular tension through quads, glutes, and calves; never relax passively into the knee joint.',
-      'Start shallow for 30s/side with 0/10 joint pinch; scale toward 3x60s/side (or single-leg) once pain-free.',
+      'Start in a deep, wide horse stance with arms extended and feet planted wide on the floor.',
+      'Keeping both feet planted, rotate hips and chest 90 degrees to one side, hovering the back knee just off the floor under active leg tension.',
+      'Hold 30s/side with 0/10 joint pinch; scale toward 3x60s/side (or single-leg) once rock-solid.',
     ],
     scoringType: 'completion',
     isPerSide: true,
