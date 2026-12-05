@@ -391,3 +391,89 @@ export function formatImprovementDelta(
   const e1rmDiff = Math.round(lbsToDisplay(newMetric - prevMetric, unit));
   return e1rmDiff > 0 ? `+${e1rmDiff} ${unit} E1RM` : 'New PR';
 }
+
+/** Return Monday 00:00 local-time key (YYYY-MM-DD) for a given date */
+function getWeekStartKey(d: Date): string {
+  const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = copy.getDay(); // 0=Sun..6=Sat
+  const diffToMon = (day + 6) % 7;
+  copy.setDate(copy.getDate() - diffToMon);
+  return `${copy.getFullYear()}-${String(copy.getMonth() + 1).padStart(2, '0')}-${String(copy.getDate()).padStart(2, '0')}`;
+}
+
+export interface ConsistencyStats {
+  thisWeekCount: number;
+  weekStreak: number;
+}
+
+/** Compute sessions completed this week (Mon-Sun) and consecutive active week streak */
+export function computeConsistencyStats(
+  sessions: WorkoutSession[],
+  profileId: string
+): ConsistencyStats {
+  const mine = sessions.filter((s) => s.profileId === profileId);
+  if (mine.length === 0) return { thisWeekCount: 0, weekStreak: 0 };
+
+  const now = new Date();
+  const currentWeekKey = getWeekStartKey(now);
+  const weekCounts = new Map<string, number>();
+  for (const s of mine) {
+    const dt = new Date(s.dateISO);
+    if (Number.isNaN(dt.getTime())) continue;
+    const wk = getWeekStartKey(dt);
+    weekCounts.set(wk, (weekCounts.get(wk) ?? 0) + 1);
+  }
+
+  const thisWeekCount = weekCounts.get(currentWeekKey) ?? 0;
+
+  // Count consecutive weeks with >=1 workout (allow current week to be in-progress if last week was active)
+  let streak = 0;
+  const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (thisWeekCount === 0) {
+    cursor.setDate(cursor.getDate() - 7);
+  }
+  while (true) {
+    const wk = getWeekStartKey(cursor);
+    if ((weekCounts.get(wk) ?? 0) > 0) {
+      streak++;
+      cursor.setDate(cursor.getDate() - 7);
+    } else {
+      break;
+    }
+  }
+
+  return { thisWeekCount, weekStreak: streak };
+}
+
+/** Crisp per-side barbell plate loader math (45 lb / 20 kg Olympic bar) */
+export function formatBarbellPlates(totalLbs: number, unit: WeightUnit): string | null {
+  if (unit === 'kg') {
+    const totalKg = lbsToDisplay(totalLbs, 'kg');
+    if (totalKg < 20) return null;
+    if (totalKg === 20) return 'Empty 20 kg bar';
+    let perSide = Math.round(((totalKg - 20) / 2) * 4) / 4;
+    const plates = [25, 20, 15, 10, 5, 2.5, 1.25];
+    const picked: number[] = [];
+    for (const p of plates) {
+      while (perSide >= p - 0.01 && picked.length < 7) {
+        picked.push(p);
+        perSide = Math.round((perSide - p) * 100) / 100;
+      }
+    }
+    return picked.length > 0 ? `20 kg bar + ${picked.join(' + ')} / side` : 'Empty 20 kg bar';
+  }
+
+  const total = lbsToDisplay(totalLbs, 'lbs');
+  if (total < 45) return null;
+  if (total === 45) return 'Empty 45 lb bar';
+  let perSide = Math.round(((total - 45) / 2) * 4) / 4;
+  const plates = [45, 35, 25, 10, 5, 2.5];
+  const picked: number[] = [];
+  for (const p of plates) {
+    while (perSide >= p - 0.01 && picked.length < 7) {
+      picked.push(p);
+      perSide = Math.round((perSide - p) * 100) / 100;
+    }
+  }
+  return picked.length > 0 ? `45 lb bar + ${picked.join(' + ')} / side` : 'Empty 45 lb bar';
+}

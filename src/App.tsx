@@ -1,7 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AppState, Exercise, NavTab, Profile, RankTier, WorkoutSession } from './types';
+import { AppState, Exercise, LoggedExercise, NavTab, Profile, RankTier, WorkoutSession } from './types';
 import { clearWorkoutDraft, loadAppState, saveAppState } from './utils/storage';
-import { computeArenaSummary, computeExerciseCR, computeSetE1RMLbs, formatImprovementDelta, formatSetPerformance } from './utils/scoring';
+import {
+  computeArenaSummary,
+  computeConsistencyStats,
+  computeExerciseCR,
+  computeSessionVolumeLbs,
+  computeSetE1RMLbs,
+  formatImprovementDelta,
+  formatSetPerformance,
+} from './utils/scoring';
 import { EXERCISE_MAP } from './data/exercises';
 import { WOW_RANK_TIERS, getRankForCR } from './data/ranks';
 import { RankCrest } from './components/RankCrest';
@@ -55,6 +63,14 @@ export const App: React.FC = () => {
             totalVolumeLbs: 0,
             sessionCount: 0,
           },
+    [state.sessions, activeProfile]
+  );
+
+  const consistency = useMemo(
+    () =>
+      activeProfile
+        ? computeConsistencyStats(state.sessions, activeProfile.id)
+        : { thisWeekCount: 0, weekStreak: 0 },
     [state.sessions, activeProfile]
   );
 
@@ -296,6 +312,51 @@ export const App: React.FC = () => {
     }));
   };
 
+  const handleUpdateSession = (sessionId: string, updatedExercises: LoggedExercise[]) => {
+    if (!activeProfile) return;
+    setState((prev) => {
+      const target = prev.sessions.find((s) => s.id === sessionId);
+      if (!target) return prev;
+
+      const normalizedExercises: LoggedExercise[] = updatedExercises.map((item) => {
+        const ex = EXERCISE_MAP[item.exerciseId];
+        let bestE1RM = 0;
+        let achievedCR = 0;
+        if (ex && ex.scoringType !== 'completion') {
+          for (const s of item.sets) {
+            if (s.reps <= 0) continue;
+            const e1rm = computeSetE1RMLbs(ex, s.weight, s.reps, activeProfile.bodyweightLbs);
+            const cr = computeExerciseCR(ex, e1rm, activeProfile);
+            if (cr > achievedCR || (cr === achievedCR && e1rm > bestE1RM)) {
+              bestE1RM = e1rm;
+              achievedCR = cr;
+            }
+          }
+        }
+        return {
+          exerciseId: item.exerciseId,
+          sets: item.sets.map((s) => ({ ...s, completed: true })),
+          bestE1RM: bestE1RM > 0 ? Math.round(bestE1RM * 10) / 10 : undefined,
+          achievedCR: achievedCR > 0 ? achievedCR : undefined,
+        };
+      });
+
+      const newVol = computeSessionVolumeLbs(normalizedExercises, activeProfile.bodyweightLbs);
+      const patchedSessions = prev.sessions.map((s) =>
+        s.id === sessionId
+          ? { ...s, exercises: normalizedExercises, totalVolumeLbs: newVol }
+          : s
+      );
+      const recalculated = computeArenaSummary(patchedSessions, activeProfile);
+      return {
+        ...prev,
+        sessions: patchedSessions.map((s) =>
+          s.id === sessionId ? { ...s, crAfter: recalculated.overallCR } : s
+        ),
+      };
+    });
+  };
+
   const handlePreviewPromotion = (targetRank: RankTier) => {
     const prevIdx = Math.max(0, targetRank.tierIndex - 1);
     const rankBefore = WOW_RANK_TIERS[prevIdx];
@@ -394,6 +455,7 @@ export const App: React.FC = () => {
             bests={arena.bests}
             sessionCount={arena.sessionCount}
             totalVolumeLbs={arena.totalVolumeLbs}
+            consistency={consistency}
             onInspectExercise={setInspectedExercise}
             onJumpToWorkout={() => setActiveTab('workout')}
             onPreviewPromotion={handlePreviewPromotion}
@@ -417,6 +479,7 @@ export const App: React.FC = () => {
             onUpdateProfile={handleUpdateProfile}
             onSwitchProfile={handleSwitchProfile}
             onDeleteProfile={handleDeleteProfile}
+            onUpdateSession={handleUpdateSession}
             onDeleteSession={handleDeleteSession}
             onImportState={(next) => setState(next)}
             onJumpToWorkout={() => setActiveTab('workout')}

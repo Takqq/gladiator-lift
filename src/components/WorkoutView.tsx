@@ -16,6 +16,7 @@ import {
   computeSessionVolumeLbs,
   computeSetE1RMLbs,
   displayToLbs,
+  formatBarbellPlates,
   formatSetPerformance,
   formatWeight,
   getExerciseHistory,
@@ -52,6 +53,8 @@ interface WorkoutViewProps {
     conquestAward: number
   ) => void;
 }
+
+const BARBELL_EXERCISE_IDS = new Set(['hip-thrust', 'rdl', 'overhead-press']);
 
 const ALL_BLOCK_KEYS: BlockDraftKey[] = ['mobility', 'dayA', 'dayB', 'cardio'];
 const VOICE_PREF_KEY = 'gladiator_lift_timer_voice_v1';
@@ -249,6 +252,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const [showInlineGifs, setShowInlineGifs] = useState<boolean>(true);
   const [showAddLift, setShowAddLift] = useState<boolean>(false);
   const [addLiftFilter, setAddLiftFilter] = useState<ExerciseCategory | 'all'>('all');
+  const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
 
   // Mid-workout Lift Rank-Up Toast
   const [liftRankToast, setLiftRankToast] = useState<{
@@ -702,9 +706,18 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       const blockList = prev.blocks[prev.activeBlock];
       const nextBlockList = blockList.map((item, ei) => {
         if (ei !== exIndex) return item;
+        const oldFirstWeight = item.sets[0]?.weight;
+        const shouldCascadeWeight = setIndex === 0 && patch.weight !== undefined;
         return {
           ...item,
-          sets: item.sets.map((s, si) => (si === setIndex ? { ...s, ...patch } : s)),
+          sets: item.sets.map((s, si) => {
+            if (si === setIndex) return { ...s, ...patch };
+            // Smart Set-1 Weight Cascade: copy weight down to remaining untouched, unchecked sets
+            if (shouldCascadeWeight && si > 0 && !s.completed && s.weight === oldFirstWeight) {
+              return { ...s, weight: patch.weight! };
+            }
+            return s;
+          }),
         };
       });
 
@@ -727,8 +740,21 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     });
 
     if (patch.completed === true) {
-      // Check if this completed set just promoted this exercise to a new WoW rank!
       const targetDraft = draftExercises[exIndex];
+      // Auto-collapse card cleanly after 550ms once all sets of this exercise are checked off
+      if (targetDraft) {
+        const willAllBeDone = targetDraft.sets.every((s, si) =>
+          si === setIndex ? true : s.completed
+        );
+        if (willAllBeDone) {
+          const exId = targetDraft.exerciseId;
+          window.setTimeout(() => {
+            setCollapsedIds((prev) => ({ ...prev, [exId]: true }));
+          }, 550);
+        }
+      }
+
+      // Check if this completed set just promoted this exercise to a new WoW rank!
       const ex = targetDraft ? EXERCISE_MAP[targetDraft.exerciseId] : undefined;
       const targetSet = targetDraft?.sets[setIndex];
       if (ex && targetSet && ex.scoringType !== 'completion') {
@@ -746,6 +772,17 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       }
     }
     setStatusError('');
+  };
+
+  const moveExercise = (exIndex: number, dir: -1 | 1) => {
+    const targetIdx = exIndex + dir;
+    updateCurrentBlockExercises((prev) => {
+      if (targetIdx < 0 || targetIdx >= prev.length) return prev;
+      const copy = [...prev];
+      const [moved] = copy.splice(exIndex, 1);
+      copy.splice(targetIdx, 0, moved);
+      return copy;
+    });
   };
 
   const addSetToExercise = (exIndex: number) => {
@@ -968,6 +1005,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
     // Clear active draft after successful batch save and prep next clean session
     clearWorkoutDraft(profile.id);
+    setCollapsedIds({});
     const nextDay: 'dayA' | 'dayB' =
       primaryRoutineKey === 'dayA'
         ? 'dayB'
@@ -985,6 +1023,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       return;
     }
     clearWorkoutDraft(profile.id);
+    setCollapsedIds({});
     setWorkoutDraft(createFreshDraft(profile, sessions, recommendedStrengthDay));
     setStatusError('');
   };
@@ -1427,9 +1466,42 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           const displayCR = Math.max(prevBest?.cr ?? 0, sessionBestCR);
           const displayRank = getRankForCR(displayCR);
           const isNewPR = !isCompletionOnly && sessionBestCR > (prevBest?.cr ?? 0) && draft.sets.some((s) => s.completed);
+          const doneCount = draft.sets.filter((s) => s.completed).length;
+          const isAllDone = doneCount === draft.sets.length && draft.sets.length > 0;
+          const isCollapsed = Boolean(collapsedIds[ex.id]);
+          const plateHint =
+            BARBELL_EXERCISE_IDS.has(ex.id) && draft.sets[0]
+              ? formatBarbellPlates(draft.sets[0].weight, profile.unit)
+              : null;
+
+          if (isCollapsed) {
+            return (
+              <article key={ex.id} className={`exercise-card is-collapsed ${isAllDone ? 'is-all-done' : ''}`}>
+                <button
+                  type="button"
+                  className="collapsed-card-btn"
+                  onClick={() => setCollapsedIds((prev) => ({ ...prev, [ex.id]: false }))}
+                >
+                  <div className="collapsed-card-left">
+                    <span className={`collapsed-check ${isAllDone ? 'is-done' : ''}`} aria-hidden="true">
+                      {isAllDone ? '✓' : '·'}
+                    </span>
+                    <div className="collapsed-copy">
+                      <strong>{ex.shortName}</strong>
+                      <span>
+                        {doneCount}/{draft.sets.length} sets
+                        {sessionBestCR > 0 ? ` · ${sessionBestCR} CR` : ''}
+                      </span>
+                    </div>
+                  </div>
+                  <span className="collapsed-expand-hint">Expand ▾</span>
+                </button>
+              </article>
+            );
+          }
 
           return (
-            <article key={ex.id} className="exercise-card">
+            <article key={ex.id} className={`exercise-card ${isAllDone ? 'is-all-done' : ''}`}>
               <div className="exercise-head">
                 <div className="exercise-head-top">
                   <div className="exercise-title-group">
@@ -1553,6 +1625,9 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   </button>
                 );
               })()}
+
+              {/* Live Barbell Plate Loader Helper (only on barbell lifts: Hip Thrust, RDL, OHP) */}
+              {plateHint && <div className="plate-loader-hint">Plates: {plateHint}</div>}
 
               {/* Set Logger Table */}
               <div className="sets-table">
@@ -1711,22 +1786,58 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               </div>
 
               <div className="exercise-foot">
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  onClick={() => addSetToExercise(exIdx)}
-                >
-                  + Add Set
-                </button>
-                {draft.sets.length > 1 && (
+                <div className="exercise-foot-left">
                   <button
                     type="button"
                     className="btn-ghost"
-                    onClick={() => removeSetFromExercise(exIdx, draft.sets.length - 1)}
+                    onClick={() => addSetToExercise(exIdx)}
                   >
-                    Remove Last Set
+                    + Add Set
                   </button>
-                )}
+                  {draft.sets.length > 1 && (
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => removeSetFromExercise(exIdx, draft.sets.length - 1)}
+                    >
+                      − Set
+                    </button>
+                  )}
+                </div>
+
+                <div className="exercise-foot-right">
+                  {isAllDone && (
+                    <button
+                      type="button"
+                      className="btn-mini is-on"
+                      onClick={() => setCollapsedIds((prev) => ({ ...prev, [ex.id]: true }))}
+                    >
+                      ✓ Fold
+                    </button>
+                  )}
+                  {draftExercises.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn-mini btn-reorder"
+                        aria-label={`Move ${ex.shortName} up`}
+                        disabled={exIdx === 0}
+                        onClick={() => moveExercise(exIdx, -1)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-mini btn-reorder"
+                        aria-label={`Move ${ex.shortName} down`}
+                        disabled={exIdx === draftExercises.length - 1}
+                        onClick={() => moveExercise(exIdx, 1)}
+                      >
+                        ↓
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             </article>
           );

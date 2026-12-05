@@ -3,6 +3,7 @@ import {
   AppState,
   Exercise,
   ExerciseBest,
+  LoggedExercise,
   Profile,
   SexStandard,
   TrainingLevel,
@@ -30,6 +31,7 @@ interface HistoryViewProps {
   onUpdateProfile: (profileId: string, patch: Partial<Profile>) => void;
   onSwitchProfile: (profileId: string) => void;
   onDeleteProfile: (profileId: string) => void;
+  onUpdateSession: (sessionId: string, updatedExercises: LoggedExercise[]) => void;
   onDeleteSession: (sessionId: string) => void;
   onImportState: (nextState: AppState) => void;
   onJumpToWorkout: () => void;
@@ -43,14 +45,40 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   onUpdateProfile,
   onSwitchProfile,
   onDeleteProfile,
+  onUpdateSession,
   onDeleteSession,
   onImportState,
   onJumpToWorkout,
 }) => {
   const [historyTab, setHistoryTab] = useState<'sessions' | 'records'>('sessions');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<LoggedExercise[]>([]);
   const [backupMsg, setBackupMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const startEditingSession = (sess: WorkoutSession) => {
+    setEditingSessionId(sess.id);
+    setEditDraft(
+      sess.exercises.map((le) => ({
+        ...le,
+        sets: le.sets.map((s) => ({ ...s })),
+      }))
+    );
+  };
+
+  const updateEditSet = (exIdx: number, setIdx: number, patch: { weight?: number; reps?: number }) => {
+    setEditDraft((prev) =>
+      prev.map((le, ei) =>
+        ei !== exIdx
+          ? le
+          : {
+              ...le,
+              sets: le.sets.map((s, si) => (si === setIdx ? { ...s, ...patch } : s)),
+            }
+      )
+    );
+  };
 
   const profileSessions = state.sessions.filter((s) => s.profileId === profile.id);
 
@@ -251,41 +279,145 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     <div className="history-details">
                       {sess.notes && <p className="history-notes">Notes: {sess.notes}</p>}
 
-                      <div className="history-ex-list">
-                        {sess.exercises.map((le) => {
-                          const ex = EXERCISE_MAP[le.exerciseId];
-                          return (
-                            <div key={le.exerciseId} className="history-ex-row">
-                              <div className="history-ex-name">
-                                <span>{ex?.shortName ?? le.exerciseId}</span>
-                                {le.achievedCR ? (
-                                  <span className="meta-small">{le.achievedCR} CR</span>
-                                ) : null}
-                              </div>
-                              <div className="history-sets-inline">
-                                {le.sets.map((s, idx) => (
-                                  <span key={s.id} className="set-chip">
-                                    S{idx + 1}:{' '}
-                                    {ex
-                                      ? formatSetPerformance(ex, s.weight, s.reps, profile.unit)
-                                      : `${s.reps}`}
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                      {editingSessionId === sess.id ? (
+                        <>
+                          <div className="history-edit-list">
+                            {editDraft.map((le, exIdx) => {
+                              const ex = EXERCISE_MAP[le.exerciseId];
+                              const hideWeight =
+                                !ex ||
+                                ex.scoringType === 'completion' ||
+                                ex.scoringType === 'timed_hold' ||
+                                ex.category === 'mobility';
+                              const repLabel =
+                                ex?.scoringType === 'timed_hold'
+                                  ? ex.durationUnit === 'min'
+                                    ? 'min'
+                                    : 'sec'
+                                  : ex?.scoringType === 'timed_carry'
+                                    ? 'sec'
+                                    : 'reps';
 
-                      <div className="history-actions">
-                        <button
-                          type="button"
-                          className="btn-danger-ghost"
-                          onClick={() => onDeleteSession(sess.id)}
-                        >
-                          Delete Session
-                        </button>
-                      </div>
+                              return (
+                                <div key={le.exerciseId} className="history-edit-block">
+                                  <div className="history-ex-name">
+                                    <span>{ex?.shortName ?? le.exerciseId}</span>
+                                  </div>
+                                  <div className="history-edit-sets">
+                                    {le.sets.map((s, sIdx) => (
+                                      <div key={s.id} className="history-edit-row">
+                                        <span className="edit-set-tag">S{sIdx + 1}</span>
+                                        {!hideWeight && (
+                                          <label className="edit-input-wrap">
+                                            <input
+                                              type="number"
+                                              inputMode="decimal"
+                                              min={0}
+                                              step="any"
+                                              className="history-edit-input"
+                                              value={lbsToDisplay(s.weight, profile.unit)}
+                                              onChange={(e) => {
+                                                const v = parseFloat(e.target.value);
+                                                updateEditSet(exIdx, sIdx, {
+                                                  weight:
+                                                    Number.isFinite(v) && v >= 0
+                                                      ? displayToLbs(v, profile.unit)
+                                                      : 0,
+                                                });
+                                              }}
+                                            />
+                                            <span>{profile.unit}</span>
+                                          </label>
+                                        )}
+                                        <label className="edit-input-wrap">
+                                          <input
+                                            type="number"
+                                            inputMode="numeric"
+                                            min={1}
+                                            className="history-edit-input"
+                                            value={s.reps}
+                                            onChange={(e) => {
+                                              const v = parseInt(e.target.value, 10);
+                                              updateEditSet(exIdx, sIdx, {
+                                                reps: Number.isFinite(v) && v > 0 ? v : 1,
+                                              });
+                                            }}
+                                          />
+                                          <span>{repLabel}</span>
+                                        </label>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <div className="history-actions">
+                            <button
+                              type="button"
+                              className="btn-ghost"
+                              onClick={() => setEditingSessionId(null)}
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-primary"
+                              onClick={() => {
+                                onUpdateSession(sess.id, editDraft);
+                                setEditingSessionId(null);
+                              }}
+                            >
+                              Save Fixes
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="history-ex-list">
+                            {sess.exercises.map((le) => {
+                              const ex = EXERCISE_MAP[le.exerciseId];
+                              return (
+                                <div key={le.exerciseId} className="history-ex-row">
+                                  <div className="history-ex-name">
+                                    <span>{ex?.shortName ?? le.exerciseId}</span>
+                                    {le.achievedCR ? (
+                                      <span className="meta-small">{le.achievedCR} CR</span>
+                                    ) : null}
+                                  </div>
+                                  <div className="history-sets-inline">
+                                    {le.sets.map((s, idx) => (
+                                      <span key={s.id} className="set-chip">
+                                        S{idx + 1}:{' '}
+                                        {ex
+                                          ? formatSetPerformance(ex, s.weight, s.reps, profile.unit)
+                                          : `${s.reps}`}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <div className="history-actions">
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              onClick={() => startEditingSession(sess)}
+                            >
+                              Edit Sets
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-danger-ghost"
+                              onClick={() => onDeleteSession(sess.id)}
+                            >
+                              Delete Session
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </div>
                   )}
                 </article>

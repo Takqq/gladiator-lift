@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { CategorySummary, Exercise, ExerciseBest, ExerciseCategory, Profile, RankTier } from '../types';
 import { EXERCISES } from '../data/exercises';
 import { WOW_RANK_TIERS, getNextRank, getRankForCR } from '../data/ranks';
-import { formatSetPerformance, formatWeight } from '../utils/scoring';
+import { ConsistencyStats, formatSetPerformance, formatWeight } from '../utils/scoring';
 import { RankCrest } from './RankCrest';
 
 interface ArenaViewProps {
@@ -12,6 +12,7 @@ interface ArenaViewProps {
   bests: Record<string, ExerciseBest>;
   sessionCount: number;
   totalVolumeLbs: number;
+  consistency: ConsistencyStats;
   onInspectExercise: (exercise: Exercise) => void;
   onJumpToWorkout: () => void;
   onPreviewPromotion: (targetRank: RankTier) => void;
@@ -24,6 +25,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   bests,
   sessionCount,
   totalVolumeLbs,
+  consistency,
   onInspectExercise,
   onJumpToWorkout,
   onPreviewPromotion,
@@ -81,7 +83,17 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
 
         <div className="arena-telemetry-strip">
           <div className="telemetry-item">
-            <span className="meta-label">Sessions Logged</span>
+            <span className="meta-label">This Week</span>
+            <strong>{consistency.thisWeekCount}</strong>
+          </div>
+          <div className="telemetry-item">
+            <span className="meta-label">Week Streak</span>
+            <strong className={consistency.weekStreak > 0 ? 'streak-val' : undefined}>
+              {consistency.weekStreak} {consistency.weekStreak === 1 ? 'wk' : 'wks'}
+            </strong>
+          </div>
+          <div className="telemetry-item">
+            <span className="meta-label">Sessions</span>
             <strong>{sessionCount}</strong>
           </div>
           <div className="telemetry-item">
@@ -89,7 +101,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             <strong>{profile.conquestXP}</strong>
           </div>
           <div className="telemetry-item">
-            <span className="meta-label">Total Tonnage</span>
+            <span className="meta-label">Tonnage</span>
             <strong>{formatWeight(totalVolumeLbs, profile.unit)}</strong>
           </div>
         </div>
