@@ -552,8 +552,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 onUpdateProfile(profile.id, { trainingLevel: e.target.value as TrainingLevel })
               }
             >
-              <option value="standard">Standard / Climber Rx</option>
-              <option value="beginner">Beginner Variations</option>
+              <option value="beginner">Beginner (Foundations &amp; 5 Stretches)</option>
+              <option value="intermediate">Intermediate (Balanced + 6 Stretches)</option>
+              <option value="advanced">Advanced (Full Armor + 7 Stretches)</option>
             </select>
           </div>
         </div>

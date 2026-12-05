@@ -1,4 +1,4 @@
-import { Exercise, ExerciseStandard } from '../types';
+import { Exercise, ExerciseStandard, TrainingLevel } from '../types';
 
 const STRETCH_HOLD_STD: ExerciseStandard = {
   combatant: 20,
@@ -1473,48 +1473,116 @@ export const EXERCISE_MAP: Record<string, Exercise> = Object.fromEntries(
   EXERCISES.map((ex) => [ex.id, ex])
 );
 
+export const TRAINING_LEVEL_META: Record<
+  TrainingLevel,
+  { label: string; shortLabel: string; summary: string }
+> = {
+  beginner: {
+    label: 'Beginner',
+    shortLabel: 'Beginner',
+    summary: '5 core stretches · scalable strength swaps (Lat Pulldown, Dead Bugs, Goblet Split Squat, Patrick Step-Down).',
+  },
+  intermediate: {
+    label: 'Intermediate',
+    shortLabel: 'Intermediate',
+    summary: '6 stretches (+Couch & Deep Squat) · Pull-Ups, Hanging Leg Raises, Pallof Press, Bulgarian & ATG Split Squats.',
+  },
+  advanced: {
+    label: 'Advanced',
+    shortLabel: 'Advanced',
+    summary: '7 full-armor stretches (+Forearms, Hamstrings & Shoulders) · Dragon Flags, Dead Hangs, Twist Stance & Planche Lean.',
+  },
+};
+
 export const ROUTINE_PRESETS = {
   dayA: {
     key: 'dayA' as const,
     label: 'Day A: Pull, Core & Forearm',
     shortLabel: 'Day A (Pull)',
     targetMinutes: 35,
-    description: "Strict Pull-Ups, 1-Arm DB Row, Scap Shrugs, Dragon Flags, Hanging Leg Raises, 6-Degree Forearm Armor, Farmer's Carries, Dead Hangs.",
-    beginnerDescription: "Lat Pulldown, 1-Arm DB Row, Cable Scap Pulls, Dead Bugs, Bent-Knee Tucks, 6-Degree Forearm Armor, Farmer's Carries.",
-    exerciseIds: ['pull-ups', 'single-arm-db-row', 'scapular-shrugs', 'dragon-flag', 'hanging-leg-raise', 'forearm-armor', 'farmers-carry', 'dead-hang'],
-    beginnerExerciseIds: ['lat-pulldown', 'single-arm-db-row', 'cable-scap-pull', 'dead-bug', 'lying-knee-tuck', 'forearm-armor', 'farmers-carry'],
+    levels: {
+      beginner: {
+        description: "Lat Pulldown, 1-Arm DB Row, Cable Scap Pulls, Dead Bugs, Bent-Knee Tucks, 6-Degree Forearm Armor, Farmer's Carries.",
+        exerciseIds: ['lat-pulldown', 'single-arm-db-row', 'cable-scap-pull', 'dead-bug', 'lying-knee-tuck', 'forearm-armor', 'farmers-carry'],
+      },
+      intermediate: {
+        description: "Strict Pull-Ups, 1-Arm DB Row, Scap Shrugs, Hanging Leg Raises, Cable Pallof Press, 6-Degree Forearm Armor, Farmer's Carries.",
+        exerciseIds: ['pull-ups', 'single-arm-db-row', 'scapular-shrugs', 'hanging-leg-raise', 'pallof-press', 'forearm-armor', 'farmers-carry'],
+      },
+      advanced: {
+        description: "Strict / Weighted Pull-Ups, 1-Arm DB Row, Scap Shrugs, Dragon Flags, Hanging Leg Raises, 6-Degree Forearm Armor, Farmer's Carries, Dead Hangs.",
+        exerciseIds: ['pull-ups', 'single-arm-db-row', 'scapular-shrugs', 'dragon-flag', 'hanging-leg-raise', 'forearm-armor', 'farmers-carry', 'dead-hang'],
+      },
+    },
   },
   dayB: {
     key: 'dayB' as const,
-    label: 'Day B: Push, Legs & Heel-Hook',
+    label: 'Day B: Push, Legs & Bulletproof Knees',
     shortLabel: 'Day B (Push/Legs)',
     targetMinutes: 35,
-    description: 'Incline DB Bench, Bulgarian Split Squats, Hamstring Curls, Twist Stance, Planche Lean, Face Pulls, External Rotations, Extensor Finisher.',
-    beginnerDescription: 'Incline Push-Ups, Goblet Split Squats, Hip Thrusts, Hamstring Curls, Face Pulls, External Rotations, Extensor Finisher.',
-    exerciseIds: ['incline-db-bench', 'bulgarian-split-squat', 'hamstring-curl', 'twist-stance', 'planche-lean', 'face-pulls', 'external-rotation', 'reverse-wrist-curl'],
-    beginnerExerciseIds: ['incline-pushup', 'goblet-split-squat', 'hip-thrust', 'hamstring-curl', 'face-pulls', 'external-rotation', 'reverse-wrist-curl'],
+    levels: {
+      beginner: {
+        description: 'Incline Push-Ups, Goblet Split Squats, Hip Thrusts, Hamstring Curls, Patrick Step-Downs, Face Pulls, External Rotations, Extensor Finisher.',
+        exerciseIds: ['incline-pushup', 'goblet-split-squat', 'hip-thrust', 'hamstring-curl', 'patrick-step-down', 'face-pulls', 'external-rotation', 'reverse-wrist-curl'],
+      },
+      intermediate: {
+        description: 'Incline DB Bench, Bulgarian Split Squats, Hip Thrusts, Hamstring Curls, ATG Split Squats, Face Pulls, External Rotations, Extensor Finisher.',
+        exerciseIds: ['incline-db-bench', 'bulgarian-split-squat', 'hip-thrust', 'hamstring-curl', 'atg-split-squat', 'face-pulls', 'external-rotation', 'reverse-wrist-curl'],
+      },
+      advanced: {
+        description: 'Incline DB Bench, Bulgarian Split Squats, Hamstring Curls, Twist Stance, Planche Lean, Face Pulls, External Rotations, Extensor Finisher.',
+        exerciseIds: ['incline-db-bench', 'bulgarian-split-squat', 'hamstring-curl', 'twist-stance', 'planche-lean', 'face-pulls', 'external-rotation', 'reverse-wrist-curl'],
+      },
+    },
   },
   mobility: {
     key: 'mobility' as const,
-    label: "MovementbyDavid: The 5 Stretches (2×30s)",
+    label: 'Block 1: Mobility & Stretches',
     shortLabel: 'Mobility (10m)',
     targetMinutes: 10,
-    description: 'Pancake, Figure 4, Hip Flexor, Chest, and Lat Stretch (2 sets of 30 seconds each).',
-    beginnerDescription: 'Pancake, Figure 4, Hip Flexor, Chest, and Lat Stretch (2 sets of 30 seconds each).',
-    exerciseIds: ['pancake-stretch', 'figure-4-stretch', 'hip-flexor-stretch', 'chest-stretch', 'lat-stretch'],
-    beginnerExerciseIds: ['pancake-stretch', 'figure-4-stretch', 'hip-flexor-stretch', 'chest-stretch', 'lat-stretch'],
+    levels: {
+      beginner: {
+        description: '5 Essential Stretches: Pancake, Figure 4, Hip Flexor, Chest, and Lat Stretch (2 sets × 30s).',
+        exerciseIds: ['pancake-stretch', 'figure-4-stretch', 'hip-flexor-stretch', 'chest-stretch', 'lat-stretch'],
+      },
+      intermediate: {
+        description: '6 Upgraded Stretches: Pancake, Figure 4, Couch Stretch, Deep Squat Hold, Chest, and Lat Stretch.',
+        exerciseIds: ['pancake-stretch', 'figure-4-stretch', 'couch-stretch', 'deep-squat-hold', 'chest-stretch', 'lat-stretch'],
+      },
+      advanced: {
+        description: '7 Full-Armor Stretches: Pancake, Figure 4, Couch Stretch, Deep Squat Hold, Elephant Walks, Forearm Floor Stretch, and Shoulder Extension.',
+        exerciseIds: ['pancake-stretch', 'figure-4-stretch', 'couch-stretch', 'deep-squat-hold', 'elephant-walks', 'forearm-floor-stretch', 'shoulder-extension-stretch'],
+      },
+    },
   },
   cardio: {
     key: 'cardio' as const,
     label: 'Block 3: 15-Min Cardio Options',
     shortLabel: 'Cardio (15m)',
     targetMinutes: 15,
-    description: 'Pick any 15-min finisher: Incline Walk, Concept2 Rower, Cardio Bike, Elliptical, or Curved Treadmill.',
-    beginnerDescription: 'Pick any 15-min finisher: Incline Walk, Concept2 Rower, Cardio Bike, Elliptical, or Curved Treadmill.',
-    exerciseIds: ['incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill'],
-    beginnerExerciseIds: ['incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill'],
+    levels: {
+      beginner: {
+        description: 'Pick any 15-min finisher: Incline Walk, Concept2 Rower, Cardio Bike, Elliptical, or Curved Treadmill.',
+        exerciseIds: ['incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill'],
+      },
+      intermediate: {
+        description: 'Pick any 15-min finisher: Incline Walk, Concept2 Rower, Cardio Bike, Elliptical, or Curved Treadmill.',
+        exerciseIds: ['incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill'],
+      },
+      advanced: {
+        description: 'Pick any 15-min finisher: Incline Walk, Concept2 Rower, Cardio Bike, Elliptical, or Curved Treadmill.',
+        exerciseIds: ['incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill'],
+      },
+    },
   },
 };
+
+export function getPresetExerciseIds(
+  key: keyof typeof ROUTINE_PRESETS,
+  level: TrainingLevel
+): string[] {
+  return ROUTINE_PRESETS[key].levels[level].exerciseIds;
+}
 
 export function getGifUrl(gifFile: string): string {
   const base = import.meta.env.BASE_URL || '/';

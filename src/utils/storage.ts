@@ -23,6 +23,17 @@ export interface PersistedWorkoutDraft {
   updatedAtMs: number;
 }
 
+export function normalizeTrainingLevel(raw: unknown, fallback: TrainingLevel = 'intermediate'): TrainingLevel {
+  if (raw === 'beginner' || raw === 'intermediate' || raw === 'advanced') {
+    return raw;
+  }
+  // Legacy 'standard' / 'rx' profiles map cleanly to 'advanced' (preserving their exact full lineup)
+  if (raw === 'standard' || raw === 'rx') {
+    return 'advanced';
+  }
+  return fallback;
+}
+
 export function loadWorkoutDraft(profileId: string): PersistedWorkoutDraft | null {
   try {
     const raw = localStorage.getItem(`${DRAFT_KEY_PREFIX}${profileId}`);
@@ -41,7 +52,7 @@ export function loadWorkoutDraft(profileId: string): PersistedWorkoutDraft | nul
     }
     return {
       profileId,
-      trainingLevel: parsed.trainingLevel === 'beginner' ? 'beginner' : 'standard',
+      trainingLevel: normalizeTrainingLevel(parsed.trainingLevel, 'advanced'),
       activeBlock:
         parsed.activeBlock === 'mobility' ||
         parsed.activeBlock === 'dayA' ||
@@ -102,7 +113,10 @@ export function loadAppState(): AppState {
             ? 'Training Partner'
             : 'Strength & Climbing'
           : p.roleLabel,
-      trainingLevel: p.trainingLevel ?? (p.id === 'partner' ? 'beginner' : 'standard'),
+      trainingLevel: normalizeTrainingLevel(
+        p.trainingLevel,
+        p.id === 'partner' ? 'beginner' : 'advanced'
+      ),
     }));
     return {
       activeProfileId:
@@ -151,11 +165,15 @@ export function parseImportedState(raw: string): AppState | null {
     ) {
       return null;
     }
+    const normalizedProfiles: Profile[] = candidate.profiles.map((p: Profile) => ({
+      ...p,
+      trainingLevel: normalizeTrainingLevel(p.trainingLevel, 'advanced'),
+    }));
     return {
-      activeProfileId: candidate.profiles.some((p: Profile) => p.id === candidate.activeProfileId)
+      activeProfileId: normalizedProfiles.some((p: Profile) => p.id === candidate.activeProfileId)
         ? candidate.activeProfileId
-        : candidate.profiles[0].id,
-      profiles: candidate.profiles,
+        : normalizedProfiles[0].id,
+      profiles: normalizedProfiles,
       sessions: candidate.sessions,
     };
   } catch {

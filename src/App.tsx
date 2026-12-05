@@ -438,10 +438,8 @@ export const App: React.FC = () => {
             sessions={state.sessions}
             onInspectExercise={setInspectedExercise}
             onZoomGif={setZoomedExercise}
-            onToggleTrainingLevel={() =>
-              handleUpdateProfile(activeProfile.id, {
-                trainingLevel: activeProfile.trainingLevel === 'beginner' ? 'standard' : 'beginner',
-              })
+            onSetTrainingLevel={(level) =>
+              handleUpdateProfile(activeProfile.id, { trainingLevel: level })
             }
             onCompleteSession={handleCompleteSession}
           />

@@ -4475,3 +4475,61 @@ img {
   width: 100%;
   font-size: 16px;
 }
+
+/* 3-Tier Difficulty Track Picker (Beginner / Intermediate / Advanced) */
+.level-picker-drawer {
+  margin-top: 8px;
+  padding: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.level-picker-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.level-pill {
+  min-height: 38px;
+  padding: 6px 8px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.level-pill.is-active {
+  background: var(--crimson);
+  border-color: var(--crimson-bright);
+  color: #fff;
+}
+
+.level-picker-desc {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.level-picker-desc strong {
+  color: var(--text-primary);
+}
+
+.seg-toggle-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.setup-level-hint {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}

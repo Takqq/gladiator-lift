@@ -1,6 +1,6 @@
 export type WeightUnit = 'lbs' | 'kg';
 export type SexStandard = 'male' | 'female';
-export type TrainingLevel = 'standard' | 'beginner';
+export type TrainingLevel = 'beginner' | 'intermediate' | 'advanced';
 export type ExerciseCategory = 'pull' | 'push' | 'legs' | 'core' | 'forearm' | 'mobility' | 'cardio';
 export type RoutineKey = 'dayA' | 'dayB' | 'mobility' | 'cardio' | 'custom';
 export type ScoringType =

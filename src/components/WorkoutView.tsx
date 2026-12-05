@@ -7,9 +7,17 @@ import {
   Profile,
   RoutineKey,
   SetEntry,
+  TrainingLevel,
   WorkoutSession,
 } from '../types';
-import { EXERCISE_MAP, EXERCISES, ROUTINE_PRESETS, getGifUrl } from '../data/exercises';
+import {
+  EXERCISE_MAP,
+  EXERCISES,
+  ROUTINE_PRESETS,
+  TRAINING_LEVEL_META,
+  getGifUrl,
+  getPresetExerciseIds,
+} from '../data/exercises';
 import { getRankForCR } from '../data/ranks';
 import {
   computeExerciseCR,
@@ -48,7 +56,7 @@ interface WorkoutViewProps {
   sessions: WorkoutSession[];
   onInspectExercise: (exercise: Exercise) => void;
   onZoomGif: (exercise: Exercise) => void;
-  onToggleTrainingLevel: () => void;
+  onSetTrainingLevel: (level: TrainingLevel) => void;
   onCompleteSession: (
     session: Omit<WorkoutSession, 'id' | 'crBefore' | 'crAfter'>,
     conquestAward: number
@@ -153,10 +161,7 @@ function buildBlockDraft(
   profile: Profile,
   sessions: WorkoutSession[]
 ): DraftExercise[] {
-  const isBeginner = profile.trainingLevel === 'beginner';
-  const ids = isBeginner
-    ? ROUTINE_PRESETS[key].beginnerExerciseIds
-    : ROUTINE_PRESETS[key].exerciseIds;
+  const ids = getPresetExerciseIds(key, profile.trainingLevel);
 
   const profileSessions = sessions.filter((s) => s.profileId === profile.id);
 
@@ -229,7 +234,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   sessions,
   onInspectExercise,
   onZoomGif,
-  onToggleTrainingLevel,
+  onSetTrainingLevel,
   onCompleteSession,
 }) => {
   // Auto-detect which strength day is Up Next based on this profile's last logged Day A / Day B
@@ -251,6 +256,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [showInlineGifs, setShowInlineGifs] = useState<boolean>(true);
+  const [showLevelPicker, setShowLevelPicker] = useState<boolean>(false);
   const [showAddLift, setShowAddLift] = useState<boolean>(false);
   const [addLiftFilter, setAddLiftFilter] = useState<ExerciseCategory | 'all'>('all');
   const [addLiftQuery, setAddLiftQuery] = useState<string>('');
@@ -284,7 +290,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     }
   }, [profile, sessions, recommendedStrengthDay]);
 
-  // If user toggles Mode: Rx <-> Beginner, swap ONLY unchecked exercises so completed sets are never lost
+  // If user switches Beginner <-> Intermediate <-> Advanced, rebuild unchecked exercises across Mobility, Day A & Day B
   useEffect(() => {
     if (workoutDraft.profileId !== profile.id) return;
     if (workoutDraft.trainingLevel === profile.trainingLevel) return;
@@ -305,6 +311,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         trainingLevel: profile.trainingLevel,
         blocks: {
           ...prev.blocks,
+          mobility: rebuildPreservingCompleted('mobility'),
           dayA: rebuildPreservingCompleted('dayA'),
           dayB: rebuildPreservingCompleted('dayB'),
         },
@@ -1386,10 +1393,14 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         <div className="utility-row">
           <button
             type="button"
-            className={`util-btn ${profile.trainingLevel === 'beginner' ? 'is-accent' : ''}`}
-            onClick={onToggleTrainingLevel}
+            className={`util-btn ${showLevelPicker ? 'is-accent' : ''}`}
+            aria-expanded={showLevelPicker}
+            onClick={() => {
+              setShowLevelPicker((v) => !v);
+              setShowAddLift(false);
+            }}
           >
-            {profile.trainingLevel === 'beginner' ? 'Mode: Beginner' : 'Mode: Rx'}
+            {TRAINING_LEVEL_META[profile.trainingLevel].shortLabel} ▾
           </button>
           <button
             type="button"
@@ -1401,11 +1412,40 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           <button
             type="button"
             className={`util-btn util-add ${showAddLift ? 'is-accent' : ''}`}
-            onClick={() => setShowAddLift((v) => !v)}
+            onClick={() => {
+              setShowAddLift((v) => !v);
+              setShowLevelPicker(false);
+            }}
           >
             + Add Lift
           </button>
         </div>
+
+        {showLevelPicker && (
+          <div className="level-picker-drawer" role="region" aria-label="Select difficulty track">
+            <div className="level-picker-pills" role="tablist" aria-label="Training difficulty track">
+              {(['beginner', 'intermediate', 'advanced'] as TrainingLevel[]).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  role="tab"
+                  aria-selected={profile.trainingLevel === lvl}
+                  className={`level-pill ${profile.trainingLevel === lvl ? 'is-active' : ''}`}
+                  onClick={() => {
+                    onSetTrainingLevel(lvl);
+                    setShowLevelPicker(false);
+                  }}
+                >
+                  {TRAINING_LEVEL_META[lvl].label}
+                </button>
+              ))}
+            </div>
+            <p className="level-picker-desc">
+              <strong>{TRAINING_LEVEL_META[profile.trainingLevel].label}:</strong>{' '}
+              {TRAINING_LEVEL_META[profile.trainingLevel].summary}
+            </p>
+          </div>
+        )}
 
         {showAddLift && (
           <div className="add-lift-drawer">
@@ -1630,7 +1670,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                         swapExerciseVariation(exIdx, (ex.beginnerAltId ?? ex.rxUpgradeId)!)
                       }
                     >
-                      {ex.beginnerAltId ? 'Beginner Swap' : 'Upgrade to Rx'}
+                      {ex.beginnerAltId ? 'Easier Swap' : 'Step Up'}
                     </button>
                   )}
                   <button

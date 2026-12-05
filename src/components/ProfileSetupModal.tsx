@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Profile, SexStandard, TrainingLevel, WeightUnit, WorkoutSession } from '../types';
+import { TRAINING_LEVEL_META } from '../data/exercises';
 import { getRankForCR } from '../data/ranks';
 import { computeArenaSummary, displayToLbs, lbsToDisplay } from '../utils/scoring';
 import { parseImportedState } from '../utils/storage';
@@ -36,7 +37,7 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
   const [unit, setUnit] = useState<WeightUnit>('lbs');
   const [bwInput, setBwInput] = useState<string>('170');
   const [sexStandard, setSexStandard] = useState<SexStandard>('male');
-  const [trainingLevel, setTrainingLevel] = useState<TrainingLevel>('standard');
+  const [trainingLevel, setTrainingLevel] = useState<TrainingLevel>('intermediate');
   const [showCreateForm, setShowCreateForm] = useState<boolean>(mode === 'onboarding');
   const [error, setError] = useState<string>('');
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -76,7 +77,12 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
     const newProfile: Profile = {
       id: makeProfileId(),
       name: trimmed.slice(0, 20),
-      roleLabel: trainingLevel === 'beginner' ? 'Beginner Track' : 'Strength & Climbing',
+      roleLabel:
+        trainingLevel === 'beginner'
+          ? 'Beginner Track'
+          : trainingLevel === 'intermediate'
+            ? 'Intermediate Track'
+            : 'Advanced Track',
       bodyweightLbs: Math.max(70, Math.min(400, displayToLbs(bwNum, unit))),
       unit,
       sexStandard,
@@ -187,22 +193,19 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
 
       <div className="field-group">
         <span className="meta-label">Starting Workout Track</span>
-        <div className="seg-toggle" role="group" aria-label="Starting workout level">
-          <button
-            type="button"
-            className={`seg-btn ${trainingLevel === 'standard' ? 'is-active' : ''}`}
-            onClick={() => setTrainingLevel('standard')}
-          >
-            Standard Rx
-          </button>
-          <button
-            type="button"
-            className={`seg-btn ${trainingLevel === 'beginner' ? 'is-active' : ''}`}
-            onClick={() => setTrainingLevel('beginner')}
-          >
-            Beginner Friendly
-          </button>
+        <div className="seg-toggle seg-toggle-3" role="group" aria-label="Starting workout level">
+          {(['beginner', 'intermediate', 'advanced'] as TrainingLevel[]).map((lvl) => (
+            <button
+              key={lvl}
+              type="button"
+              className={`seg-btn ${trainingLevel === lvl ? 'is-active' : ''}`}
+              onClick={() => setTrainingLevel(lvl)}
+            >
+              {TRAINING_LEVEL_META[lvl].label}
+            </button>
+          ))}
         </div>
+        <p className="setup-level-hint">{TRAINING_LEVEL_META[trainingLevel].summary}</p>
       </div>
 
       {error && (
