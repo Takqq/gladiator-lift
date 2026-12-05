@@ -270,6 +270,18 @@ export const EXERCISE_MUSCLES: Record<string, ExerciseMuscleProfile> = {
     primary: ['front-delts', 'triceps'],
     secondary: ['traps-upper-back', 'chest', 'core'],
   },
+  'calf-raises': {
+    primary: ['calves'],
+    secondary: [],
+  },
+  'back-extension': {
+    primary: ['lower-back', 'glutes'],
+    secondary: ['hamstrings', 'core'],
+  },
+  'pallof-press': {
+    primary: ['core'],
+    secondary: ['front-delts', 'glutes', 'lower-back'],
+  },
 };
 
 export interface MuscleHeatEntry {
