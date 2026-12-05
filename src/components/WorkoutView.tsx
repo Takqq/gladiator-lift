@@ -16,7 +16,9 @@ import {
   computeSessionVolumeLbs,
   computeSetE1RMLbs,
   displayToLbs,
+  formatSetPerformance,
   formatWeight,
+  getExerciseHistory,
   lbsToDisplay,
 } from '../utils/scoring';
 import {
@@ -1404,6 +1406,12 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           if (!ex) return null;
           const prevBest = bests[ex.id];
           const isCompletionOnly = ex.scoringType === 'completion';
+          const hideWeightCol =
+            isCompletionOnly || ex.scoringType === 'timed_hold' || ex.category === 'mobility';
+          const repStep =
+            ex.scoringType === 'timed_hold' && ex.durationUnit === 'sec' ? 5 : 1;
+          const recentHist = getExerciseHistory(sessions, profile, ex.id);
+          const lastEntry = recentHist[0];
 
           // Best projected CR in this exercise right now
           let sessionBestCR = 0;
@@ -1435,12 +1443,18 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                       <h3 className="exercise-name">{ex.name}</h3>
                       <div className="exercise-subline">
                         <span>Target: {ex.defaultSets} × {ex.defaultReps}</span>
+                        {lastEntry && (
+                          <>
+                            <span>·</span>
+                            <span>Last: {lastEntry.bestDisplay}</span>
+                          </>
+                        )}
                         <span>·</span>
                         <span>
                           {isCompletionOnly
                             ? 'Conquest XP'
                             : prevBest
-                              ? `Best: ${displayRank.shortName} (${prevBest.cr} CR)`
+                              ? `PR: ${formatSetPerformance(ex, prevBest.bestWeightLbs, prevBest.bestReps, profile.unit)} (${displayRank.shortName})`
                               : 'Unranked'}
                         </span>
                       </div>
@@ -1544,7 +1558,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               <div className="sets-table">
                 <div className="sets-header">
                   <span>Set</span>
-                  {ex.scoringType !== 'completion' && (
+                  {!hideWeightCol && (
                     <span>
                       {ex.scoringType === 'bodyweight_plus'
                         ? `+Weight (${profile.unit})`
@@ -1556,11 +1570,15 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                     </span>
                   )}
                   <span>
-                    {ex.scoringType === 'completion'
-                      ? 'Duration / Reps'
-                      : ex.scoringType === 'timed_carry'
-                        ? 'Sec'
-                        : 'Reps'}
+                    {ex.scoringType === 'timed_hold'
+                      ? ex.durationUnit === 'min'
+                        ? 'Minutes'
+                        : 'Seconds'
+                      : ex.scoringType === 'completion'
+                        ? 'Duration / Reps'
+                        : ex.scoringType === 'timed_carry'
+                          ? 'Sec'
+                          : 'Reps'}
                   </span>
                   <span className="col-right">Done</span>
                 </div>
@@ -1584,7 +1602,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                         )}
                       </div>
 
-                      {ex.scoringType !== 'completion' && (
+                      {!hideWeightCol && (
                         <div className="stepper-cell">
                           <button
                             type="button"
@@ -1632,10 +1650,10 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                         <button
                           type="button"
                           className="step-btn"
-                          aria-label="Decrease reps"
+                          aria-label="Decrease reps or duration"
                           onClick={() =>
                             updateSet(exIdx, sIdx, {
-                              reps: Math.max(1, set.reps - 1),
+                              reps: Math.max(repStep, set.reps - repStep),
                             })
                           }
                         >
@@ -1646,7 +1664,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                           inputMode="numeric"
                           min={1}
                           className="num-input"
-                          aria-label={`Set ${sIdx + 1} reps`}
+                          aria-label={`Set ${sIdx + 1} reps or duration`}
                           value={set.reps}
                           onChange={(e) => {
                             const parsed = parseInt(e.target.value, 10);
@@ -1658,10 +1676,10 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                         <button
                           type="button"
                           className="step-btn"
-                          aria-label="Increase reps"
+                          aria-label="Increase reps or duration"
                           onClick={() =>
                             updateSet(exIdx, sIdx, {
-                              reps: set.reps + 1,
+                              reps: set.reps + repStep,
                             })
                           }
                         >

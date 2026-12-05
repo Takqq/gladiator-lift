@@ -3,7 +3,13 @@ export type SexStandard = 'male' | 'female';
 export type TrainingLevel = 'standard' | 'beginner';
 export type ExerciseCategory = 'pull' | 'push' | 'legs' | 'core' | 'forearm' | 'mobility' | 'cardio';
 export type RoutineKey = 'dayA' | 'dayB' | 'mobility' | 'cardio' | 'custom';
-export type ScoringType = 'weighted' | 'bodyweight_plus' | 'reps_only' | 'timed_carry' | 'completion';
+export type ScoringType =
+  | 'weighted'
+  | 'bodyweight_plus'
+  | 'reps_only'
+  | 'timed_carry'
+  | 'timed_hold'
+  | 'completion';
 export type NavTab = 'workout' | 'arena' | 'library' | 'history';
 
 export interface RankTier {
@@ -49,6 +55,7 @@ export interface Exercise {
   climbingTransfer: string;
   cues: string[];
   scoringType: ScoringType;
+  durationUnit?: 'sec' | 'min';
   isPerSide?: boolean;
   isBeginnerVariation?: boolean;
   beginnerAltId?: string;
@@ -109,7 +116,7 @@ export interface ExerciseBest {
 }
 
 export interface CategorySummary {
-  category: Exclude<ExerciseCategory, 'mobility' | 'cardio'>;
+  category: ExerciseCategory;
   label: string;
   cr: number;
   rank: RankTier;

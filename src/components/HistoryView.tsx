@@ -1,14 +1,32 @@
-import React, { useRef, useState } from 'react';
-import { AppState, Profile, SexStandard, TrainingLevel, WeightUnit, WorkoutSession } from '../types';
-import { EXERCISE_MAP } from '../data/exercises';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  AppState,
+  Exercise,
+  ExerciseBest,
+  Profile,
+  SexStandard,
+  TrainingLevel,
+  WeightUnit,
+  WorkoutSession,
+} from '../types';
+import { EXERCISE_MAP, EXERCISES } from '../data/exercises';
 import { getRankForCR } from '../data/ranks';
-import { displayToLbs, formatWeight, lbsToDisplay } from '../utils/scoring';
+import {
+  displayToLbs,
+  formatImprovementDelta,
+  formatSetPerformance,
+  formatWeight,
+  getExerciseHistory,
+  lbsToDisplay,
+} from '../utils/scoring';
 import { exportAppStateJson, parseImportedState } from '../utils/storage';
 import { RankCrest } from './RankCrest';
 
 interface HistoryViewProps {
   state: AppState;
   profile: Profile;
+  bests: Record<string, ExerciseBest>;
+  onInspectExercise: (exercise: Exercise) => void;
   onUpdateProfile: (profileId: string, patch: Partial<Profile>) => void;
   onDeleteSession: (sessionId: string) => void;
   onImportState: (nextState: AppState) => void;
@@ -18,16 +36,52 @@ interface HistoryViewProps {
 export const HistoryView: React.FC<HistoryViewProps> = ({
   state,
   profile,
+  bests,
+  onInspectExercise,
   onUpdateProfile,
   onDeleteSession,
   onImportState,
   onJumpToWorkout,
 }) => {
+  const [historyTab, setHistoryTab] = useState<'sessions' | 'records'>('sessions');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [backupMsg, setBackupMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const profileSessions = state.sessions.filter((s) => s.profileId === profile.id);
+
+  // Build per-exercise Personal Record & Progression table (strength, stretches, tendon holds & cardio!)
+  const exerciseRecords = useMemo(() => {
+    return EXERCISES.map((ex) => {
+      const hist = getExerciseHistory(state.sessions, profile, ex.id);
+      if (hist.length === 0) return null;
+      const best = bests[ex.id];
+      const latest = hist[0];
+      const first = hist[hist.length - 1];
+      const delta =
+        hist.length >= 2 && best
+          ? formatImprovementDelta(
+              ex,
+              first.bestWeightLbs,
+              first.bestReps,
+              first.bestMetric,
+              best.bestWeightLbs,
+              best.bestReps,
+              best.bestE1RMLbs,
+              profile.unit
+            )
+          : null;
+      return {
+        ex,
+        best,
+        latest,
+        logsCount: hist.length,
+        delta,
+      };
+    })
+      .filter((r): r is NonNullable<typeof r> => r !== null)
+      .sort((a, b) => (b.best?.cr ?? 0) - (a.best?.cr ?? 0));
+  }, [state.sessions, profile, bests]);
 
   const handleExport = () => {
     const json = exportAppStateJson(state);
@@ -73,16 +127,39 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
   return (
     <div className="view-stack">
-      {/* Workout History Log */}
+      {/* Workout History & Exercise Records Log */}
       <section className="panel-section">
         <div className="section-head">
-          <h1 className="section-title">{profile.name}'s Session Log</h1>
+          <h1 className="section-title">{profile.name}'s History &amp; Records</h1>
           <p className="section-sub">
             {profileSessions.length === 0
               ? 'No workout sessions recorded yet for this profile.'
-              : `${profileSessions.length} completed sessions logged.`}
+              : `${profileSessions.length} sessions · ${exerciseRecords.length} ranked exercises tracked.`}
           </p>
         </div>
+
+        {profileSessions.length > 0 && (
+          <div className="strength-day-switch" role="tablist" aria-label="History view mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={historyTab === 'sessions'}
+              className={`day-switch-btn ${historyTab === 'sessions' ? 'is-active' : ''}`}
+              onClick={() => setHistoryTab('sessions')}
+            >
+              Sessions ({profileSessions.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={historyTab === 'records'}
+              className={`day-switch-btn ${historyTab === 'records' ? 'is-active' : ''}`}
+              onClick={() => setHistoryTab('records')}
+            >
+              Exercise PRs ({exerciseRecords.length})
+            </button>
+          </div>
+        )}
 
         {profileSessions.length === 0 ? (
           <div className="empty-state-card">
@@ -94,6 +171,42 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             <button type="button" className="btn-primary" onClick={onJumpToWorkout}>
               Go to Workout Tracker
             </button>
+          </div>
+        ) : historyTab === 'records' ? (
+          <div className="records-list">
+            {exerciseRecords.map(({ ex, best, latest, logsCount, delta }) => {
+              const rank = getRankForCR(best?.cr ?? 0);
+              return (
+                <button
+                  key={ex.id}
+                  type="button"
+                  className="record-row"
+                  onClick={() => onInspectExercise(ex)}
+                >
+                  <div className="record-left">
+                    <RankCrest rank={rank} size={34} />
+                    <div className="record-copy">
+                      <div className="record-name">{ex.shortName}</div>
+                      <div className="record-meta">
+                        PR:{' '}
+                        <strong>
+                          {best
+                            ? formatSetPerformance(ex, best.bestWeightLbs, best.bestReps, profile.unit)
+                            : latest.bestDisplay}
+                        </strong>{' '}
+                        · {logsCount} {logsCount === 1 ? 'log' : 'logs'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="record-right">
+                    {delta && <span className="gain-pill">↑ {delta}</span>}
+                    <span className="record-cr" style={{ color: rank.accentColor }}>
+                      {best?.cr ?? 0} CR
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         ) : (
           <div className="history-list">
@@ -116,7 +229,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       <div>
                         <div className="history-title">{sess.routineLabel}</div>
                         <div className="history-meta">
-                          {formatDate(sess.dateISO)} · {mins} min · {sess.exercises.length} lifts
+                          {formatDate(sess.dateISO)} · {mins} min · {sess.exercises.length} exercises
                         </div>
                       </div>
                     </div>
@@ -149,11 +262,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                                 {le.sets.map((s, idx) => (
                                   <span key={s.id} className="set-chip">
                                     S{idx + 1}:{' '}
-                                    {ex?.scoringType === 'completion'
-                                      ? `${s.reps}`
-                                      : ex?.scoringType === 'timed_carry'
-                                        ? `${lbsToDisplay(s.weight, profile.unit)}${profile.unit}/hand × ${s.reps}s`
-                                        : `${lbsToDisplay(s.weight, profile.unit)}${profile.unit} × ${s.reps}`}
+                                    {ex
+                                      ? formatSetPerformance(ex, s.weight, s.reps, profile.unit)
+                                      : `${s.reps}`}
                                   </span>
                                 ))}
                               </div>

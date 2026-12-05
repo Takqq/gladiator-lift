@@ -2,7 +2,7 @@ import React from 'react';
 import { CategorySummary, Exercise, ExerciseBest, Profile, RankTier } from '../types';
 import { EXERCISES } from '../data/exercises';
 import { WOW_RANK_TIERS, getNextRank, getRankForCR } from '../data/ranks';
-import { formatWeight } from '../utils/scoring';
+import { formatSetPerformance, formatWeight } from '../utils/scoring';
 import { RankCrest } from './RankCrest';
 
 interface ArenaViewProps {
@@ -106,12 +106,12 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
         )}
       </section>
 
-      {/* 5 Muscle Group Brackets */}
+      {/* 7 Training Pillar Brackets */}
       <section className="panel-section">
         <div className="section-head">
-          <h2 className="section-title">Arena Brackets (5 Strength Pillars)</h2>
+          <h2 className="section-title">Arena Brackets (7 Training Pillars)</h2>
           <p className="section-sub">
-            Your Overall CR blends your top lifts across all 5 climbing &amp; gym strength brackets.
+            Your Overall CR blends your top strength lifts, tendon holds, mobility stretches, and cardio conditioning.
           </p>
         </div>
 
@@ -171,13 +171,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                     <div className="lift-rank-name">{ex.shortName}</div>
                     <div className="lift-rank-meta">
                       {best
-                        ? ex.scoringType === 'reps_only'
-                          ? `Best: ${best.bestReps} reps`
-                          : ex.scoringType === 'timed_carry'
-                            ? `Best: ${formatWeight(best.bestWeightLbs, profile.unit)}/hand × ${best.bestReps}s`
-                            : ex.scoringType === 'bodyweight_plus'
-                              ? `Best: BW+${formatWeight(best.bestWeightLbs, profile.unit)} × ${best.bestReps}`
-                              : `Best: ${formatWeight(best.bestWeightLbs, profile.unit)} × ${best.bestReps}`
+                        ? `Best: ${formatSetPerformance(ex, best.bestWeightLbs, best.bestReps, profile.unit)}`
                         : 'Tap for form & rank targets'}
                     </div>
                   </div>

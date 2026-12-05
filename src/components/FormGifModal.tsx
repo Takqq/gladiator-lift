@@ -1,22 +1,37 @@
 import React, { useEffect } from 'react';
-import { Exercise, ExerciseBest, Profile } from '../types';
+import { Exercise, ExerciseBest, Profile, WorkoutSession } from '../types';
 import { getExerciseVideoUrl, getGifUrl } from '../data/exercises';
 import { WOW_RANK_TIERS, getRankForCR } from '../data/ranks';
-import { getStandardTargetLabel } from '../utils/scoring';
+import {
+  formatImprovementDelta,
+  formatSetPerformance,
+  getExerciseHistory,
+  getStandardTargetLabel,
+} from '../utils/scoring';
 import { RankCrest } from './RankCrest';
 
 interface FormGifModalProps {
   exercise: Exercise | null;
   profile: Profile;
   best?: ExerciseBest;
+  sessions: WorkoutSession[];
   onClose: () => void;
   onZoomGif: (exercise: Exercise) => void;
+}
+
+function formatShortDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  } catch {
+    return iso.slice(0, 10);
+  }
 }
 
 export const FormGifModal: React.FC<FormGifModalProps> = ({
   exercise,
   profile,
   best,
+  sessions,
   onClose,
   onZoomGif,
 }) => {
@@ -34,6 +49,21 @@ export const FormGifModal: React.FC<FormGifModalProps> = ({
   const currentCR = best?.cr ?? 0;
   const currentRank = getRankForCR(currentCR);
   const std = exercise.standards?.[profile.sexStandard];
+  const history = getExerciseHistory(sessions, profile, exercise.id);
+  const firstEntry = history.length >= 2 ? history[history.length - 1] : null;
+  const overallGain =
+    firstEntry && best
+      ? formatImprovementDelta(
+          exercise,
+          firstEntry.bestWeightLbs,
+          firstEntry.bestReps,
+          firstEntry.bestMetric,
+          best.bestWeightLbs,
+          best.bestReps,
+          best.bestE1RMLbs,
+          profile.unit
+        )
+      : null;
 
   const milestoneRows = std
     ? [
@@ -128,6 +158,35 @@ export const FormGifModal: React.FC<FormGifModalProps> = ({
             <span className="transfer-tag">Climbing Transfer</span>
             <p>{exercise.climbingTransfer}</p>
           </div>
+
+          {history.length > 0 && (
+            <div className="past-records-block">
+              <div className="standards-header">
+                <h3 className="subhead">Your Past Records ({history.length} Logged)</h3>
+                {overallGain && <span className="gain-pill">↑ {overallGain} overall</span>}
+              </div>
+              {best && (
+                <div className="pr-banner-row">
+                  <span className="meta-label">All-Time PR</span>
+                  <strong>
+                    {formatSetPerformance(exercise, best.bestWeightLbs, best.bestReps, profile.unit)} ·{' '}
+                    {currentRank.shortName} ({currentCR} CR)
+                  </strong>
+                </div>
+              )}
+              <div className="past-log-list">
+                {history.slice(0, 6).map((h) => (
+                  <div key={h.sessionId} className="past-log-row">
+                    <span className="past-log-date">{formatShortDate(h.dateISO)}</span>
+                    <span className="past-log-val">
+                      {h.setsCount}× · Best: <strong>{h.bestDisplay}</strong>
+                    </span>
+                    <span className="past-log-cr">{h.cr} CR</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {milestoneRows.length > 0 && (
             <div className="standards-block">

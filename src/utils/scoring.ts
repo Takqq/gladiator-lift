@@ -32,7 +32,28 @@ export function formatWeight(lbs: number, unit: WeightUnit): string {
   return `${v} ${unit}`;
 }
 
-/** Epley E1RM in lbs for a set */
+export function formatSetPerformance(
+  exercise: Exercise,
+  weightLbs: number,
+  reps: number,
+  unit: WeightUnit
+): string {
+  if (exercise.scoringType === 'timed_hold') {
+    return exercise.durationUnit === 'min' ? `${reps} min` : `${reps}s`;
+  }
+  if (exercise.scoringType === 'reps_only' || exercise.scoringType === 'completion') {
+    return weightLbs > 0 ? `${reps} reps (+${formatWeight(weightLbs, unit)})` : `${reps} reps`;
+  }
+  if (exercise.scoringType === 'timed_carry') {
+    return `${formatWeight(weightLbs, unit)}/hand × ${reps}s`;
+  }
+  if (exercise.scoringType === 'bodyweight_plus') {
+    return weightLbs > 0 ? `BW + ${formatWeight(weightLbs, unit)} × ${reps}` : `BW × ${reps}`;
+  }
+  return `${formatWeight(weightLbs, unit)} × ${reps}`;
+}
+
+/** Epley E1RM in lbs (or raw seconds/minutes/reps for holds & reps-only) */
 export function computeSetE1RMLbs(
   exercise: Exercise,
   weightLbs: number,
@@ -41,6 +62,10 @@ export function computeSetE1RMLbs(
 ): number {
   if (reps <= 0) return 0;
   if (exercise.scoringType === 'completion') return 0;
+  if (exercise.scoringType === 'timed_hold') {
+    // Score directly in raw seconds (stretches/tendon holds) or raw minutes (cardio)
+    return reps;
+  }
   if (exercise.scoringType === 'reps_only') {
     // Reps-only exercises score on effective rep output (bonus credit if weighted)
     const weightBonus = weightLbs > 0 ? 1 + weightLbs / Math.max(80, bodyweightLbs) : 1;
@@ -63,7 +88,7 @@ export function computeSetE1RMLbs(
   return effectiveLoad * (1 + cappedReps / 30);
 }
 
-/** Map a metric (BW ratio or rep score) to WoW PvP Current Rating (0 - 3000 CR) */
+/** Map a metric (BW ratio, hold duration, or rep score) to WoW PvP Current Rating (0 - 3000 CR) */
 export function computeExerciseCR(
   exercise: Exercise,
   metricValue: number,
@@ -73,7 +98,7 @@ export function computeExerciseCR(
   const std = exercise.standards[profile.sexStandard];
 
   const ratio =
-    exercise.scoringType === 'reps_only'
+    exercise.scoringType === 'reps_only' || exercise.scoringType === 'timed_hold'
       ? metricValue
       : metricValue / Math.max(70, profile.bodyweightLbs);
 
@@ -106,12 +131,17 @@ export function computeExerciseCR(
   return 0;
 }
 
-/** Return exact target display load or reps required for a given rank threshold */
+/** Return exact target display load, duration, or reps required for a given rank threshold */
 export function getStandardTargetLabel(
   exercise: Exercise,
   thresholdVal: number,
   profile: Profile
 ): string {
+  if (exercise.scoringType === 'timed_hold') {
+    return exercise.durationUnit === 'min'
+      ? `${Math.round(thresholdVal)} min`
+      : `${Math.round(thresholdVal)}s hold`;
+  }
   if (exercise.scoringType === 'reps_only') {
     return `${Math.round(thresholdVal)} reps`;
   }
@@ -165,14 +195,16 @@ export function computeExerciseBests(
 }
 
 const RANKED_CATEGORIES: Array<{
-  category: Exclude<ExerciseCategory, 'mobility' | 'cardio'>;
+  category: ExerciseCategory;
   label: string;
 }> = [
   { category: 'pull', label: 'Pull Power' },
   { category: 'push', label: 'Push Armor' },
-  { category: 'legs', label: 'Legs & Heel-Hook' },
+  { category: 'legs', label: 'Legs & Tendons' },
   { category: 'core', label: 'Core Tension' },
-  { category: 'forearm', label: 'Forearm Armor' },
+  { category: 'forearm', label: 'Forearm & Grip' },
+  { category: 'mobility', label: 'Mobility & Stretch' },
+  { category: 'cardio', label: 'Cardio Engine' },
 ];
 
 export function computeArenaSummary(
@@ -245,7 +277,7 @@ export function computeSessionVolumeLbs(
   let vol = 0;
   for (const item of exercises) {
     const ex = EXERCISE_MAP[item.exerciseId];
-    if (!ex || ex.scoringType === 'completion') continue;
+    if (!ex || ex.scoringType === 'completion' || ex.scoringType === 'timed_hold') continue;
     for (const s of item.sets) {
       if (!s.completed || s.reps <= 0) continue;
       if (ex.scoringType === 'bodyweight_plus') {
@@ -261,4 +293,101 @@ export function computeSessionVolumeLbs(
     }
   }
   return Math.round(vol);
+}
+
+export interface ExerciseHistoryEntry {
+  sessionId: string;
+  dateISO: string;
+  setsCount: number;
+  bestWeightLbs: number;
+  bestReps: number;
+  bestMetric: number;
+  bestDisplay: string;
+  cr: number;
+}
+
+/** Return chronological (newest-first) past logs for a single exercise for a profile */
+export function getExerciseHistory(
+  sessions: WorkoutSession[],
+  profile: Profile,
+  exerciseId: string
+): ExerciseHistoryEntry[] {
+  const ex = EXERCISE_MAP[exerciseId];
+  if (!ex) return [];
+
+  const profileSessions = sessions
+    .filter((s) => s.profileId === profile.id)
+    .sort((a, b) => b.dateISO.localeCompare(a.dateISO));
+
+  const entries: ExerciseHistoryEntry[] = [];
+  for (const sess of profileSessions) {
+    const logged = sess.exercises.find((e) => e.exerciseId === exerciseId);
+    if (!logged || logged.sets.length === 0) continue;
+
+    let bestMetric = 0;
+    let bestW = logged.sets[0].weight;
+    let bestR = logged.sets[0].reps;
+    let bestCR = 0;
+
+    for (const s of logged.sets) {
+      if (s.reps <= 0) continue;
+      const metric = computeSetE1RMLbs(ex, s.weight, s.reps, profile.bodyweightLbs);
+      const cr = computeExerciseCR(ex, metric, profile);
+      if (cr > bestCR || (cr === bestCR && metric >= bestMetric)) {
+        bestCR = cr;
+        bestMetric = metric;
+        bestW = s.weight;
+        bestR = s.reps;
+      }
+    }
+
+    entries.push({
+      sessionId: sess.id,
+      dateISO: sess.dateISO,
+      setsCount: logged.sets.length,
+      bestWeightLbs: bestW,
+      bestReps: bestR,
+      bestMetric,
+      bestDisplay: formatSetPerformance(ex, bestW, bestR, profile.unit),
+      cr: bestCR,
+    });
+  }
+
+  return entries;
+}
+
+/** Format improvement delta between an old metric/set and a new metric/set */
+export function formatImprovementDelta(
+  exercise: Exercise,
+  prevWeightLbs: number,
+  prevReps: number,
+  prevMetric: number,
+  newWeightLbs: number,
+  newReps: number,
+  newMetric: number,
+  unit: WeightUnit
+): string | null {
+  if (newMetric <= prevMetric) return null;
+  if (exercise.scoringType === 'timed_hold') {
+    const diff = Math.round(newReps - prevReps);
+    if (diff <= 0) return null;
+    return exercise.durationUnit === 'min' ? `+${diff} min` : `+${diff}s`;
+  }
+  if (exercise.scoringType === 'reps_only') {
+    const diff = Math.round(newReps - prevReps);
+    return diff > 0 ? `+${diff} reps` : `+${Math.round(newMetric - prevMetric)} score`;
+  }
+  if (exercise.scoringType === 'timed_carry') {
+    const wDiff = lbsToDisplay(newWeightLbs, unit) - lbsToDisplay(prevWeightLbs, unit);
+    const tDiff = Math.round(newReps - prevReps);
+    if (wDiff > 0) return `+${wDiff} ${unit}/hand`;
+    if (tDiff > 0) return `+${tDiff}s`;
+    return 'New PR';
+  }
+  const wDiff = lbsToDisplay(newWeightLbs, unit) - lbsToDisplay(prevWeightLbs, unit);
+  const rDiff = Math.round(newReps - prevReps);
+  if (wDiff > 0) return `+${wDiff} ${unit}`;
+  if (rDiff > 0) return `+${rDiff} reps`;
+  const e1rmDiff = Math.round(lbsToDisplay(newMetric - prevMetric, unit));
+  return e1rmDiff > 0 ? `+${e1rmDiff} ${unit} E1RM` : 'New PR';
 }

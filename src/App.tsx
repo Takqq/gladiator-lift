@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppState, Exercise, NavTab, Profile, RankTier, WorkoutSession } from './types';
 import { loadAppState, saveAppState } from './utils/storage';
-import { computeArenaSummary } from './utils/scoring';
+import { computeArenaSummary, computeExerciseCR, computeSetE1RMLbs, formatImprovementDelta, formatSetPerformance } from './utils/scoring';
+import { EXERCISE_MAP } from './data/exercises';
 import { WOW_RANK_TIERS, getRankForCR } from './data/ranks';
 import { RankCrest } from './components/RankCrest';
 import { WorkoutView } from './components/WorkoutView';
@@ -11,8 +12,11 @@ import { HistoryView } from './components/HistoryView';
 import { FormGifModal } from './components/FormGifModal';
 import { GifLightbox } from './components/GifLightbox';
 import {
+  SessionAchievement,
+  SessionExerciseOutcome,
   SessionResultSummary,
   SessionSummaryModal,
+  XpLineItem,
 } from './components/SessionSummaryModal';
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string }> = [
@@ -58,10 +62,13 @@ export const App: React.FC = () => {
 
   const handleCompleteSession = (
     draftSession: Omit<WorkoutSession, 'id' | 'crBefore' | 'crAfter'>,
-    conquestAward: number
+    baseConquestAward: number
   ) => {
     const crBefore = arena.overallCR;
     const rankBefore = getRankForCR(crBefore);
+    const prevBests = arena.bests;
+    const prevProfileSessions = state.sessions.filter((s) => s.profileId === activeProfile.id);
+    const prevMaxVolume = prevProfileSessions.reduce((m, s) => Math.max(m, s.totalVolumeLbs), 0);
 
     const newSessionBase: WorkoutSession = {
       ...draftSession,
@@ -76,15 +83,144 @@ export const App: React.FC = () => {
     const rankAfter = getRankForCR(crAfter);
     newSessionBase.crAfter = crAfter;
 
+    // Build detailed per-exercise accomplishment scoreboard (what gave rating & PRs!)
+    const outcomes: SessionExerciseOutcome[] = [];
+    let newPrCount = 0;
+    let liftRankUpCount = 0;
+    const categoriesHit = new Set<string>();
+
+    for (const logged of draftSession.exercises) {
+      const ex = EXERCISE_MAP[logged.exerciseId];
+      if (!ex || logged.sets.length === 0) continue;
+      categoriesHit.add(ex.category);
+
+      let bestMetric = 0;
+      let bestW = logged.sets[0].weight;
+      let bestR = logged.sets[0].reps;
+      let bestCR = 0;
+      for (const s of logged.sets) {
+        if (s.reps <= 0) continue;
+        const metric = computeSetE1RMLbs(ex, s.weight, s.reps, activeProfile.bodyweightLbs);
+        const cr = computeExerciseCR(ex, metric, activeProfile);
+        if (cr > bestCR || (cr === bestCR && metric >= bestMetric)) {
+          bestCR = cr;
+          bestMetric = metric;
+          bestW = s.weight;
+          bestR = s.reps;
+        }
+      }
+
+      const prev = prevBests[ex.id];
+      const isFirstPlacement = !prev && bestCR > 0;
+      const isNewPR = Boolean(prev && (bestMetric > prev.bestE1RMLbs || bestCR > prev.cr));
+      const crGain = prev ? Math.max(0, bestCR - prev.cr) : bestCR;
+      const prevRank = getRankForCR(prev?.cr ?? 0);
+      const newRank = getRankForCR(bestCR);
+      const rankUpTo = newRank.tierIndex > prevRank.tierIndex ? newRank.shortName : undefined;
+      const prDeltaLabel =
+        prev && isNewPR
+          ? formatImprovementDelta(
+              ex,
+              prev.bestWeightLbs,
+              prev.bestReps,
+              prev.bestE1RMLbs,
+              bestW,
+              bestR,
+              bestMetric,
+              activeProfile.unit
+            )
+          : null;
+
+      if (isNewPR) newPrCount++;
+      if (rankUpTo) liftRankUpCount++;
+
+      outcomes.push({
+        exerciseId: ex.id,
+        name: ex.shortName,
+        category: ex.category,
+        setsCount: logged.sets.length,
+        bestDisplay: formatSetPerformance(ex, bestW, bestR, activeProfile.unit),
+        newCR: bestCR,
+        crGain,
+        newRank,
+        isNewPR,
+        isFirstPlacement,
+        prDeltaLabel,
+        rankUpTo,
+      });
+    }
+
+    // Sort outcomes so biggest PRs & rank-ups headline the Victory receipt
+    outcomes.sort((a, b) => {
+      const scoreA = (a.rankUpTo ? 3 : 0) + (a.isNewPR ? 2 : 0) + (a.crGain > 0 ? 1 : 0);
+      const scoreB = (b.rankUpTo ? 3 : 0) + (b.isNewPR ? 2 : 0) + (b.crGain > 0 ? 1 : 0);
+      return scoreB - scoreA || b.crGain - a.crGain;
+    });
+
+    const completedSets = draftSession.exercises.reduce((sum, e) => sum + e.sets.length, 0);
+    const prBonusXP = newPrCount * 25;
+    const totalConquestAward = baseConquestAward + prBonusXP;
+
+    // Build exact XP receipt
+    const hasMobility = categoriesHit.has('mobility');
+    const hasCardio = categoriesHit.has('cardio');
+    const hasStrength =
+      categoriesHit.has('pull') ||
+      categoriesHit.has('push') ||
+      categoriesHit.has('legs') ||
+      categoriesHit.has('core') ||
+      categoriesHit.has('forearm');
+    const isFullSweep = hasMobility && hasStrength && hasCardio;
+
+    const xpBreakdown: XpLineItem[] = [
+      { label: `${completedSets} Completed Sets (×15 XP)`, xp: completedSets * 15 },
+      { label: hasStrength ? 'Strength Session Completion' : 'Conditioning Completion', xp: hasStrength ? 60 : 40 },
+    ];
+    if (isFullSweep) {
+      xpBreakdown.push({ label: 'Full 3-Block Sweep Bonus', xp: 40 });
+    }
+    if (prBonusXP > 0) {
+      xpBreakdown.push({ label: `${newPrCount} Personal Record${newPrCount === 1 ? '' : 's'} (×25 XP)`, xp: prBonusXP });
+    }
+
+    // Build Victory Accomplishment Badges
+    const achievements: SessionAchievement[] = [];
+    if (isFullSweep) {
+      achievements.push({
+        label: '3-BLOCK FULL SWEEP',
+        detail: 'Mobility + Strength + Cardio completed',
+        tone: 'green',
+      });
+    }
+    if (newPrCount > 0) {
+      achievements.push({
+        label: `${newPrCount} NEW PR${newPrCount === 1 ? '' : 'S'} SMASHED`,
+        detail: `+${prBonusXP} bonus Conquest XP`,
+        tone: 'crimson',
+      });
+    }
+    if (liftRankUpCount > 0) {
+      achievements.push({
+        label: `${liftRankUpCount} LIFT RANK-UP${liftRankUpCount === 1 ? '' : 'S'}`,
+        detail: 'New Arena division unlocked',
+        tone: 'gold',
+      });
+    }
+    if (prevMaxVolume > 0 && draftSession.totalVolumeLbs > prevMaxVolume) {
+      achievements.push({
+        label: 'NEW VOLUME RECORD',
+        detail: 'Highest tonnage session yet',
+        tone: 'gold',
+      });
+    }
+
     setState((prev) => ({
       ...prev,
       profiles: prev.profiles.map((p) =>
-        p.id === activeProfile.id ? { ...p, conquestXP: p.conquestXP + conquestAward } : p
+        p.id === activeProfile.id ? { ...p, conquestXP: p.conquestXP + totalConquestAward } : p
       ),
       sessions: [newSessionBase, ...prev.sessions],
     }));
-
-    const completedSets = draftSession.exercises.reduce((sum, e) => sum + e.sets.length, 0);
 
     setSessionSummary({
       routineLabel: draftSession.routineLabel,
@@ -94,8 +230,12 @@ export const App: React.FC = () => {
       rankAfter,
       promoted: rankAfter.tierIndex > rankBefore.tierIndex,
       totalVolumeLbs: draftSession.totalVolumeLbs,
-      conquestAward,
+      conquestAward: totalConquestAward,
       completedSets,
+      durationMin: Math.max(1, Math.round(draftSession.durationSec / 60)),
+      achievements,
+      outcomes,
+      xpBreakdown,
     });
   };
 
@@ -121,6 +261,7 @@ export const App: React.FC = () => {
       totalVolumeLbs: 0,
       conquestAward: 0,
       completedSets: 0,
+      durationMin: 0,
       isPreview: true,
     });
   };
@@ -217,6 +358,8 @@ export const App: React.FC = () => {
           <HistoryView
             state={state}
             profile={activeProfile}
+            bests={arena.bests}
+            onInspectExercise={setInspectedExercise}
             onUpdateProfile={handleUpdateProfile}
             onDeleteSession={handleDeleteSession}
             onImportState={(next) => setState(next)}
@@ -246,6 +389,7 @@ export const App: React.FC = () => {
         exercise={inspectedExercise}
         profile={activeProfile}
         best={inspectedExercise ? arena.bests[inspectedExercise.id] : undefined}
+        sessions={state.sessions}
         onClose={() => setInspectedExercise(null)}
         onZoomGif={(ex) => setZoomedExercise(ex)}
       />

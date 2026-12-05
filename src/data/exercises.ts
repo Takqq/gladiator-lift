@@ -1,4 +1,54 @@
-import { Exercise } from '../types';
+import { Exercise, ExerciseStandard } from '../types';
+
+const STRETCH_HOLD_STD: ExerciseStandard = {
+  combatant: 20,
+  challenger: 30,
+  rival: 45,
+  duelist: 60,
+  elite: 75,
+  gladiator: 90,
+  r1Gladiator: 120,
+};
+
+const WARMUP_REPS_STD: ExerciseStandard = {
+  combatant: 8,
+  challenger: 12,
+  rival: 16,
+  duelist: 20,
+  elite: 24,
+  gladiator: 28,
+  r1Gladiator: 35,
+};
+
+const CARDIO_MIN_STD: ExerciseStandard = {
+  combatant: 10,
+  challenger: 15,
+  rival: 22,
+  duelist: 30,
+  elite: 38,
+  gladiator: 45,
+  r1Gladiator: 60,
+};
+
+const TWIST_HOLD_STD: ExerciseStandard = {
+  combatant: 20,
+  challenger: 35,
+  rival: 50,
+  duelist: 65,
+  elite: 80,
+  gladiator: 95,
+  r1Gladiator: 120,
+};
+
+const SHORT_ISO_STD: ExerciseStandard = {
+  combatant: 12,
+  challenger: 22,
+  rival: 32,
+  duelist: 45,
+  elite: 55,
+  gladiator: 65,
+  r1Gladiator: 80,
+};
 
 export const EXERCISES: Exercise[] = [
   // =========================================================================
@@ -23,7 +73,9 @@ export const EXERCISES: Exercise[] = [
       'Reach hands forward along the floor as your adductors and hamstrings open up.',
       'Hold 30 seconds per set for 2 sets while breathing slowly.',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
+    standards: { male: STRETCH_HOLD_STD, female: STRETCH_HOLD_STD },
   },
   {
     id: 'figure-4-stretch',
@@ -44,7 +96,10 @@ export const EXERCISES: Exercise[] = [
       'Ready to progress? Flip into a seated Pigeon fold over your front shin like in the second half of the clip.',
       'Hold 30 seconds per side for 2 sets.',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
+    isPerSide: true,
+    standards: { male: STRETCH_HOLD_STD, female: STRETCH_HOLD_STD },
   },
   {
     id: 'hip-flexor-stretch',
@@ -65,7 +120,10 @@ export const EXERCISES: Exercise[] = [
       'Sweep both arms overhead and lean slightly back to deepen the front hip & psoas opener.',
       'Hold 30 seconds per side for 2 sets.',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
+    isPerSide: true,
+    standards: { male: STRETCH_HOLD_STD, female: STRETCH_HOLD_STD },
   },
   {
     id: 'chest-stretch',
@@ -86,7 +144,9 @@ export const EXERCISES: Exercise[] = [
       'Pass slowly back behind your shoulders and pause at the tightest pec/shoulder opening spot.',
       'Narrow your grip over time as flexibility improves; 2 sets of 30 seconds.',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
+    standards: { male: STRETCH_HOLD_STD, female: STRETCH_HOLD_STD },
   },
   {
     id: 'lat-stretch',
@@ -107,7 +167,9 @@ export const EXERCISES: Exercise[] = [
       'Bend your elbows behind your head (prayer hold) to intensify the deep lat and tricep stretch.',
       'Hold 30 seconds per set for 2 sets while exhaling slowly.',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
+    standards: { male: STRETCH_HOLD_STD, female: STRETCH_HOLD_STD },
   },
   {
     id: 'hip-90-90',
@@ -128,7 +190,9 @@ export const EXERCISES: Exercise[] = [
       'Rotate both knees smoothly side-to-side without rounding your lower back.',
       'Finish with 60 seconds of controlled frog rockbacks.',
     ],
-    scoringType: 'completion',
+    scoringType: 'reps_only',
+    isPerSide: true,
+    standards: { male: WARMUP_REPS_STD, female: WARMUP_REPS_STD },
   },
   {
     id: 'thoracic-open-book',
@@ -149,7 +213,9 @@ export const EXERCISES: Exercise[] = [
       'Sweep your top arm in a wide arc until your shoulder blade approaches the floor.',
       'Exhale fully at end range before returning smoothly.',
     ],
-    scoringType: 'completion',
+    scoringType: 'reps_only',
+    isPerSide: true,
+    standards: { male: WARMUP_REPS_STD, female: WARMUP_REPS_STD },
   },
   {
     id: 'shoulder-dislocates',
@@ -170,7 +236,8 @@ export const EXERCISES: Exercise[] = [
       'Sweep the band overhead to your lower back without flaring your ribs.',
       'Keep steady outward tension on the band through the entire pass-through.',
     ],
-    scoringType: 'completion',
+    scoringType: 'reps_only',
+    standards: { male: WARMUP_REPS_STD, female: WARMUP_REPS_STD },
   },
   {
     id: 'scap-shrugs-warmup',
@@ -191,7 +258,8 @@ export const EXERCISES: Exercise[] = [
       'Pull shoulder blades down and back without bending your elbows.',
       'Hold 2 seconds at the top, then relax cleanly into a passive hang.',
     ],
-    scoringType: 'completion',
+    scoringType: 'reps_only',
+    standards: { male: WARMUP_REPS_STD, female: WARMUP_REPS_STD },
   },
   {
     id: 'wrist-circles',
@@ -212,7 +280,8 @@ export const EXERCISES: Exercise[] = [
       'Transition through smooth open-hand and full-fist finger glides.',
       'Keep wrist and finger movement smooth and controlled.',
     ],
-    scoringType: 'completion',
+    scoringType: 'reps_only',
+    standards: { male: WARMUP_REPS_STD, female: WARMUP_REPS_STD },
   },
 
   // =========================================================================
@@ -531,7 +600,12 @@ export const EXERCISES: Exercise[] = [
       'Let your shoulders lengthen naturally out of the sockets while breathing steadily through the ribcage.',
       'Build from 3x30s up to 3x60s (or shift weight slightly toward one arm for advanced tendon loading).',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
+    standards: {
+      male: { combatant: 25, challenger: 45, rival: 65, duelist: 90, elite: 110, gladiator: 130, r1Gladiator: 160 },
+      female: { combatant: 20, challenger: 35, rival: 50, duelist: 70, elite: 88, gladiator: 105, r1Gladiator: 130 },
+    },
   },
 
   // =========================================================================
@@ -714,8 +788,10 @@ export const EXERCISES: Exercise[] = [
       'Keeping both feet planted, rotate hips and chest 90 degrees to one side, hovering the back knee just off the floor under active leg tension.',
       'Hold 30s/side with 0/10 joint pinch; scale toward 3x60s/side (or single-leg) once rock-solid.',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
     isPerSide: true,
+    standards: { male: TWIST_HOLD_STD, female: TWIST_HOLD_STD },
   },
   {
     id: 'planche-lean',
@@ -736,7 +812,9 @@ export const EXERCISES: Exercise[] = [
       'Protract your shoulder blades (round upper back) and squeeze glutes/core into a tight hollow line.',
       'Lean shoulders forward past your wrists only as far as you can hold cleanly with zero wrist or elbow pinch.',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
+    standards: { male: SHORT_ISO_STD, female: SHORT_ISO_STD },
   },
   {
     id: 'face-pulls',
@@ -838,7 +916,9 @@ export const EXERCISES: Exercise[] = [
       'Maintain nasal breathing at Zone 2 heart rate (~130-145 bpm).',
       'Keep hands off the handrails for natural athletic stride mechanics.',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'min',
+    standards: { male: CARDIO_MIN_STD, female: CARDIO_MIN_STD },
   },
   {
     id: 'rowing-machine',
@@ -859,7 +939,9 @@ export const EXERCISES: Exercise[] = [
       'Recover cleanly in reverse: Arms -> Hips -> Slide Knees forward.',
       'Hold steady pace or run 1 min hard / 1 min easy intervals.',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'min',
+    standards: { male: CARDIO_MIN_STD, female: CARDIO_MIN_STD },
   },
   {
     id: 'cardio-bike',
@@ -880,7 +962,9 @@ export const EXERCISES: Exercise[] = [
       'Hold a neutral spine with relaxed shoulders and light grip on the handlebars.',
       'Ride steady at 80-95 RPM (Zone 2) or run 30s hard / 60s easy sprints.',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'min',
+    standards: { male: CARDIO_MIN_STD, female: CARDIO_MIN_STD },
   },
   {
     id: 'elliptical',
@@ -901,7 +985,9 @@ export const EXERCISES: Exercise[] = [
       'Keep full foot contact on the pedals and actively push/pull the moving handles.',
       'Hold a steady Zone 2 heart rate (~130-145 bpm) for 15 minutes.',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'min',
+    standards: { male: CARDIO_MIN_STD, female: CARDIO_MIN_STD },
   },
   {
     id: 'curved-treadmill',
@@ -922,7 +1008,9 @@ export const EXERCISES: Exercise[] = [
       'Land softly on your midfoot underneath your hips with a slight athletic forward lean.',
       'Keep hands off the rails and pump arms cleanly at 90 degrees.',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'min',
+    standards: { male: CARDIO_MIN_STD, female: CARDIO_MIN_STD },
   },
 
   // =========================================================================
@@ -1025,8 +1113,10 @@ export const EXERCISES: Exercise[] = [
       'Drive through the top inner leg to lift your hips into a rigid straight line from shoulder to ankle.',
       'Hover the bottom leg cleanly beneath the bench without letting hips twist or sag.',
     ],
-    scoringType: 'completion',
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
     isPerSide: true,
+    standards: { male: SHORT_ISO_STD, female: SHORT_ISO_STD },
   },
   {
     id: 'overhead-press',
