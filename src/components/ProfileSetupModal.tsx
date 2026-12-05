@@ -236,7 +236,7 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
           {formContent}
 
           <div className="onboarding-foot">
-            <span>100% private &amp; saved on your device · Add partners anytime</span>
+            <span>100% private &amp; saved locally on your phone</span>
             {onImportState && (
               <>
                 <button

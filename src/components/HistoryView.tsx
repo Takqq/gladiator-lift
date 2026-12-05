@@ -28,6 +28,8 @@ interface HistoryViewProps {
   bests: Record<string, ExerciseBest>;
   onInspectExercise: (exercise: Exercise) => void;
   onUpdateProfile: (profileId: string, patch: Partial<Profile>) => void;
+  onSwitchProfile: (profileId: string) => void;
+  onDeleteProfile: (profileId: string) => void;
   onDeleteSession: (sessionId: string) => void;
   onImportState: (nextState: AppState) => void;
   onJumpToWorkout: () => void;
@@ -39,6 +41,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   bests,
   onInspectExercise,
   onUpdateProfile,
+  onSwitchProfile,
+  onDeleteProfile,
   onDeleteSession,
   onImportState,
   onJumpToWorkout,
@@ -292,13 +296,44 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       </section>
 
       {/* Active Profile Calibration Settings */}
-      <section className="panel-section">
+      <section id="profile-calibration-section" className="panel-section">
         <div className="section-head">
           <h2 className="section-title">Profile Calibration ({profile.name})</h2>
           <p className="section-sub">
             Bodyweight and division calibration directly scale your WoW Arena CR targets.
           </p>
         </div>
+
+        {state.profiles.length > 1 && (
+          <div className="legacy-profiles-box">
+            <span className="meta-label">Saved Profiles on This Device</span>
+            <div className="legacy-profiles-list">
+              {state.profiles.map((p) => (
+                <div key={p.id} className="legacy-profile-chip">
+                  <button
+                    type="button"
+                    className={`btn-mini ${p.id === profile.id ? 'is-on' : ''}`}
+                    onClick={() => onSwitchProfile(p.id)}
+                  >
+                    {p.name} {p.id === profile.id ? '(Active)' : ''}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-mini btn-mini-skip"
+                    aria-label={`Remove ${p.name} from this device`}
+                    onClick={() => {
+                      if (window.confirm(`Remove ${p.name}'s profile from this device?`)) {
+                        onDeleteProfile(p.id);
+                      }
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="settings-grid">
           <div className="field-group">

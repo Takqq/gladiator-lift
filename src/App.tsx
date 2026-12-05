@@ -33,7 +33,6 @@ export const App: React.FC = () => {
   const [inspectedExercise, setInspectedExercise] = useState<Exercise | null>(null);
   const [zoomedExercise, setZoomedExercise] = useState<Exercise | null>(null);
   const [sessionSummary, setSessionSummary] = useState<SessionResultSummary | null>(null);
-  const [showProfilesModal, setShowProfilesModal] = useState<boolean>(false);
 
   useEffect(() => {
     saveAppState(state);
@@ -347,43 +346,24 @@ export const App: React.FC = () => {
             ))}
           </nav>
 
-          {/* Universal Athlete Profile Switcher & Add Partner Button */}
-          <div className="profile-switcher" role="group" aria-label="Athlete profiles">
-            {state.profiles.length <= 2 ? (
-              state.profiles.map((prof) => (
-                <button
-                  key={prof.id}
-                  type="button"
-                  className={`profile-btn ${prof.id === activeProfile.id ? 'is-active' : ''}`}
-                  aria-pressed={prof.id === activeProfile.id}
-                  onClick={() =>
-                    state.profiles.length === 1
-                      ? setShowProfilesModal(true)
-                      : handleSwitchProfile(prof.id)
-                  }
-                >
-                  {prof.name}
-                </button>
-              ))
-            ) : (
-              <button
-                type="button"
-                className="profile-btn is-active"
-                onClick={() => setShowProfilesModal(true)}
-              >
-                {activeProfile.name} ▾
-              </button>
-            )}
-            <button
-              type="button"
-              className="profile-btn profile-add-btn"
-              aria-label="Manage or add athlete profile"
-              title="Manage or add athlete profile"
-              onClick={() => setShowProfilesModal(true)}
-            >
-              +
-            </button>
-          </div>
+          {/* Single Athlete Profile Badge (taps jump straight to Profile Calibration) */}
+          <button
+            type="button"
+            className="profile-badge-btn"
+            aria-label={`${activeProfile.name} profile settings`}
+            onClick={() => {
+              setActiveTab('history');
+              window.setTimeout(() => {
+                document.getElementById('profile-calibration-section')?.scrollIntoView({
+                  behavior: 'smooth',
+                  block: 'start',
+                });
+              }, 80);
+            }}
+          >
+            <span className="profile-badge-dot" aria-hidden="true" />
+            <span>{activeProfile.name}</span>
+          </button>
         </div>
       </header>
 
@@ -435,6 +415,8 @@ export const App: React.FC = () => {
             bests={arena.bests}
             onInspectExercise={setInspectedExercise}
             onUpdateProfile={handleUpdateProfile}
+            onSwitchProfile={handleSwitchProfile}
+            onDeleteProfile={handleDeleteProfile}
             onDeleteSession={handleDeleteSession}
             onImportState={(next) => setState(next)}
             onJumpToWorkout={() => setActiveTab('workout')}
@@ -482,20 +464,6 @@ export const App: React.FC = () => {
         onClose={() => setSessionSummary(null)}
         onViewArena={() => setActiveTab('arena')}
       />
-
-      {/* Manage / Add Athlete Profile Modal */}
-      {showProfilesModal && (
-        <ProfileSetupModal
-          mode="manage"
-          profiles={state.profiles}
-          activeProfileId={activeProfile.id}
-          sessions={state.sessions}
-          onCreateProfile={handleCreateProfile}
-          onSelectProfile={handleSwitchProfile}
-          onDeleteProfile={handleDeleteProfile}
-          onClose={() => setShowProfilesModal(false)}
-        />
-      )}
     </div>
   );
 };
