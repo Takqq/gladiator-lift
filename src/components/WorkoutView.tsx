@@ -264,7 +264,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   const [statusError, setStatusError] = useState<string>('');
 
-  // Load independent saved draft when switching profiles (Kyle <-> Candice)
+  // Load independent saved draft when switching athlete profiles
   const prevProfileIdRef = useRef<string>(profile.id);
   useEffect(() => {
     if (prevProfileIdRef.current !== profile.id) {
@@ -1768,7 +1768,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             id="session-notes"
             type="text"
             className="text-input"
-            placeholder="e.g. Felt strong on pull-ups, 12% incline walk with Candice"
+            placeholder="e.g. Felt strong on pull-ups, hit 12% incline walk"
             value={notes}
             onChange={(e) =>
               setWorkoutDraft((prev) => ({

@@ -3532,6 +3532,193 @@ img {
   gap: 8px;
 }
 
+.profile-add-btn {
+  min-width: 34px;
+  padding: 0 9px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.profile-add-btn:hover {
+  color: var(--text-primary);
+}
+
+/* =========================================================================
+   UNIVERSAL ONBOARDING & ATHLETE PROFILE MANAGER
+   ========================================================================= */
+
+.onboarding-shell {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: radial-gradient(circle at 50% 18%, rgba(217, 38, 56, 0.14) 0%, var(--bg-ground) 56%);
+}
+
+.onboarding-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-top: 3px solid var(--crimson);
+  border-radius: var(--r-md);
+  padding: 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+.onboarding-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.onboarding-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 2rem;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.onboarding-sub {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  max-width: 340px;
+}
+
+.onboarding-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.profile-form-row {
+  display: grid;
+  grid-template-columns: 1fr 112px;
+  gap: 10px;
+}
+
+.seg-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 3px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+}
+
+.seg-btn {
+  min-height: 38px;
+  padding: 0 8px;
+  background: transparent;
+  border: none;
+  border-radius: var(--r-xs);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.seg-btn.is-active {
+  background: var(--crimson);
+  color: #ffffff;
+}
+
+.profile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.profile-list-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-sm);
+}
+
+.profile-list-row.is-active {
+  border-color: var(--crimson);
+  background: rgba(217, 38, 56, 0.08);
+}
+
+.profile-list-select {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.profile-list-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.profile-list-copy strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.profile-list-copy span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.active-tag {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--crimson);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+
+.add-profile-panel {
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 /* =========================================================================
    RESPONSIVE BREAKPOINTS (3 STATES: PHONE < 680px | TABLET 680-1040px | DESKTOP > 1040px)
    ========================================================================= */

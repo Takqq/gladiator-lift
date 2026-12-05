@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppState, Exercise, NavTab, Profile, RankTier, WorkoutSession } from './types';
-import { loadAppState, saveAppState } from './utils/storage';
+import { clearWorkoutDraft, loadAppState, saveAppState } from './utils/storage';
 import { computeArenaSummary, computeExerciseCR, computeSetE1RMLbs, formatImprovementDelta, formatSetPerformance } from './utils/scoring';
 import { EXERCISE_MAP } from './data/exercises';
 import { WOW_RANK_TIERS, getRankForCR } from './data/ranks';
@@ -11,6 +11,7 @@ import { LibraryView } from './components/LibraryView';
 import { HistoryView } from './components/HistoryView';
 import { FormGifModal } from './components/FormGifModal';
 import { GifLightbox } from './components/GifLightbox';
+import { ProfileSetupModal } from './components/ProfileSetupModal';
 import {
   SessionAchievement,
   SessionExerciseOutcome,
@@ -32,18 +33,29 @@ export const App: React.FC = () => {
   const [inspectedExercise, setInspectedExercise] = useState<Exercise | null>(null);
   const [zoomedExercise, setZoomedExercise] = useState<Exercise | null>(null);
   const [sessionSummary, setSessionSummary] = useState<SessionResultSummary | null>(null);
+  const [showProfilesModal, setShowProfilesModal] = useState<boolean>(false);
 
   useEffect(() => {
     saveAppState(state);
   }, [state]);
 
-  const activeProfile = useMemo(
+  const activeProfile: Profile | undefined = useMemo(
     () => state.profiles.find((p) => p.id === state.activeProfileId) ?? state.profiles[0],
     [state.profiles, state.activeProfileId]
   );
 
   const arena = useMemo(
-    () => computeArenaSummary(state.sessions, activeProfile),
+    () =>
+      activeProfile
+        ? computeArenaSummary(state.sessions, activeProfile)
+        : {
+            overallCR: 0,
+            bests: {},
+            categories: [],
+            rankedCount: 0,
+            totalVolumeLbs: 0,
+            sessionCount: 0,
+          },
     [state.sessions, activeProfile]
   );
 
@@ -53,12 +65,51 @@ export const App: React.FC = () => {
     setState((prev) => ({ ...prev, activeProfileId: profileId }));
   };
 
+  const handleCreateProfile = (newProfile: Profile) => {
+    setState((prev) => ({
+      ...prev,
+      activeProfileId: newProfile.id,
+      profiles: [...prev.profiles, newProfile],
+    }));
+  };
+
+  const handleDeleteProfile = (profileId: string) => {
+    clearWorkoutDraft(profileId);
+    setState((prev) => {
+      const remaining = prev.profiles.filter((p) => p.id !== profileId);
+      const nextActive =
+        prev.activeProfileId === profileId ? (remaining[0]?.id ?? '') : prev.activeProfileId;
+      return {
+        ...prev,
+        activeProfileId: nextActive,
+        profiles: remaining,
+        sessions: prev.sessions.filter((s) => s.profileId !== profileId),
+      };
+    });
+  };
+
   const handleUpdateProfile = (profileId: string, patch: Partial<Profile>) => {
     setState((prev) => ({
       ...prev,
       profiles: prev.profiles.map((p) => (p.id === profileId ? { ...p, ...patch } : p)),
     }));
   };
+
+  // Universal first-time onboarding for brand-new users (existing saved profiles skip straight in!)
+  if (!activeProfile) {
+    return (
+      <ProfileSetupModal
+        mode="onboarding"
+        profiles={[]}
+        activeProfileId=""
+        sessions={[]}
+        onCreateProfile={handleCreateProfile}
+        onSelectProfile={handleSwitchProfile}
+        onDeleteProfile={handleDeleteProfile}
+        onImportState={(next) => setState(next)}
+      />
+    );
+  }
 
   const handleCompleteSession = (
     draftSession: Omit<WorkoutSession, 'id' | 'crBefore' | 'crAfter'>,
@@ -296,19 +347,42 @@ export const App: React.FC = () => {
             ))}
           </nav>
 
-          {/* Dual Profile Switcher (Kyle / Wife) */}
-          <div className="profile-switcher" role="group" aria-label="Switch athlete profile">
-            {state.profiles.map((prof) => (
+          {/* Universal Athlete Profile Switcher & Add Partner Button */}
+          <div className="profile-switcher" role="group" aria-label="Athlete profiles">
+            {state.profiles.length <= 2 ? (
+              state.profiles.map((prof) => (
+                <button
+                  key={prof.id}
+                  type="button"
+                  className={`profile-btn ${prof.id === activeProfile.id ? 'is-active' : ''}`}
+                  aria-pressed={prof.id === activeProfile.id}
+                  onClick={() =>
+                    state.profiles.length === 1
+                      ? setShowProfilesModal(true)
+                      : handleSwitchProfile(prof.id)
+                  }
+                >
+                  {prof.name}
+                </button>
+              ))
+            ) : (
               <button
-                key={prof.id}
                 type="button"
-                className={`profile-btn ${prof.id === activeProfile.id ? 'is-active' : ''}`}
-                aria-pressed={prof.id === activeProfile.id}
-                onClick={() => handleSwitchProfile(prof.id)}
+                className="profile-btn is-active"
+                onClick={() => setShowProfilesModal(true)}
               >
-                {prof.name}
+                {activeProfile.name} ▾
               </button>
-            ))}
+            )}
+            <button
+              type="button"
+              className="profile-btn profile-add-btn"
+              aria-label="Manage or add athlete profile"
+              title="Manage or add athlete profile"
+              onClick={() => setShowProfilesModal(true)}
+            >
+              +
+            </button>
           </div>
         </div>
       </header>
@@ -408,6 +482,20 @@ export const App: React.FC = () => {
         onClose={() => setSessionSummary(null)}
         onViewArena={() => setActiveTab('arena')}
       />
+
+      {/* Manage / Add Athlete Profile Modal */}
+      {showProfilesModal && (
+        <ProfileSetupModal
+          mode="manage"
+          profiles={state.profiles}
+          activeProfileId={activeProfile.id}
+          sessions={state.sessions}
+          onCreateProfile={handleCreateProfile}
+          onSelectProfile={handleSwitchProfile}
+          onDeleteProfile={handleDeleteProfile}
+          onClose={() => setShowProfilesModal(false)}
+        />
+      )}
     </div>
   );
 };

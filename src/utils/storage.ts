@@ -78,33 +78,10 @@ export function clearWorkoutDraft(profileId: string): void {
   }
 }
 
-export const DEFAULT_PROFILES: Profile[] = [
-  {
-    id: 'kyle',
-    name: 'Kyle',
-    roleLabel: 'Strength & Climbing',
-    bodyweightLbs: 175,
-    unit: 'lbs',
-    sexStandard: 'male',
-    trainingLevel: 'standard',
-    conquestXP: 0,
-  },
-  {
-    id: 'partner',
-    name: 'Candice',
-    roleLabel: 'Training Partner',
-    bodyweightLbs: 135,
-    unit: 'lbs',
-    sexStandard: 'female',
-    trainingLevel: 'beginner',
-    conquestXP: 0,
-  },
-];
-
 export function createInitialState(): AppState {
   return {
-    activeProfileId: 'kyle',
-    profiles: DEFAULT_PROFILES,
+    activeProfileId: '',
+    profiles: [],
     sessions: [],
   };
 }
@@ -119,7 +96,6 @@ export function loadAppState(): AppState {
     }
     const migratedProfiles: Profile[] = parsed.profiles.map((p) => ({
       ...p,
-      name: p.id === 'partner' && p.name === 'Wife' ? 'Candice' : p.name,
       roleLabel:
         p.roleLabel && p.roleLabel.toLowerCase().includes('shop')
           ? p.id === 'partner'
