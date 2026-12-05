@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BlockPhase,
   Exercise,
   ExerciseBest,
   ExerciseCategory,
@@ -36,6 +37,7 @@ import {
   PersistedWorkoutDraft,
   clearWorkoutDraft,
   loadWorkoutDraft,
+  normalizeBlockOrder,
   playLiftRankUpChime,
   playRestCompleteTone,
   playTimerDoneChime,
@@ -57,6 +59,7 @@ interface WorkoutViewProps {
   onInspectExercise: (exercise: Exercise) => void;
   onZoomGif: (exercise: Exercise) => void;
   onSetTrainingLevel: (level: TrainingLevel) => void;
+  onSetBlockOrder: (order: BlockPhase[]) => void;
   onCompleteSession: (
     session: Omit<WorkoutSession, 'id' | 'crBefore' | 'crAfter'>,
     conquestAward: number
@@ -194,10 +197,15 @@ function createFreshDraft(
   sessions: WorkoutSession[],
   recommendedDay: 'dayA' | 'dayB'
 ): PersistedWorkoutDraft {
+  const order = normalizeBlockOrder(profile.blockOrder);
+  const firstPhase = order[0];
+  const initialBlock: BlockDraftKey =
+    firstPhase === 'mobility' ? 'mobility' : firstPhase === 'cardio' ? 'cardio' : recommendedDay;
+
   return {
     profileId: profile.id,
     trainingLevel: profile.trainingLevel,
-    activeBlock: recommendedDay,
+    activeBlock: initialBlock,
     strengthDay: recommendedDay,
     blocks: {
       mobility: buildBlockDraft('mobility', profile, sessions),
@@ -235,6 +243,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   onInspectExercise,
   onZoomGif,
   onSetTrainingLevel,
+  onSetBlockOrder,
   onCompleteSession,
 }) => {
   // Auto-detect which strength day is Up Next based on this profile's last logged Day A / Day B
@@ -262,6 +271,33 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const [addLiftQuery, setAddLiftQuery] = useState<string>('');
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [muscleMapScope, setMuscleMapScope] = useState<'block' | 'all'>('block');
+
+  // Press-and-hold drag-to-reorder state for the 3 workout blocks
+  const blockOrder = useMemo(() => normalizeBlockOrder(profile.blockOrder), [profile.blockOrder]);
+  const blockOrderRef = useRef<BlockPhase[]>(blockOrder);
+  blockOrderRef.current = blockOrder;
+
+  const [draggingPhase, setDraggingPhase] = useState<BlockPhase | null>(null);
+  const [dragOffsetX, setDragOffsetX] = useState<number>(0);
+  const stepperRef = useRef<HTMLDivElement | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
+  const dragMetaRef = useRef<{
+    pointerId: number;
+    phase: BlockPhase;
+    startX: number;
+    startY: number;
+    originCenterX: number;
+    active: boolean;
+  } | null>(null);
+  const suppressNextClickRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    return () => {
+      if (holdTimerRef.current !== null) {
+        window.clearTimeout(holdTimerRef.current);
+      }
+    };
+  }, []);
 
   // Mid-workout Lift Rank-Up Toast
   const [liftRankToast, setLiftRankToast] = useState<{
@@ -1070,11 +1106,24 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     setStatusError('');
   };
 
-  // 60-minute phase indicator (matches the 3 sequential workout blocks)
+  // Dynamic 60-minute phase indicator matching the athlete's custom blockOrder
+  const PHASE_MINUTES: Record<BlockPhase, number> = {
+    mobility: 10,
+    strength: 35,
+    cardio: 15,
+  };
+  const phase0Min = PHASE_MINUTES[blockOrder[0]];
+  const phase1Min = PHASE_MINUTES[blockOrder[1]];
+  const tick1Pct = (phase0Min / 60) * 100;
+  const tick2Pct = ((phase0Min + phase1Min) / 60) * 100;
+
   const sessionMinutes = sessionSec / 60;
-  const clockBlockIndex: 1 | 2 | 3 = sessionMinutes < 10 ? 1 : sessionMinutes < 45 ? 2 : 3;
-  const activeBlockIndex: 1 | 2 | 3 =
-    routineKey === 'mobility' ? 1 : routineKey === 'cardio' ? 3 : 2;
+  const clockBlockIndex: 1 | 2 | 3 =
+    sessionMinutes < phase0Min ? 1 : sessionMinutes < phase0Min + phase1Min ? 2 : 3;
+  const activePhase: BlockPhase =
+    routineKey === 'mobility' ? 'mobility' : routineKey === 'cardio' ? 'cardio' : 'strength';
+  const activeStepPos = blockOrder.indexOf(activePhase); // 0, 1, or 2
+  const activeBlockIndex: 1 | 2 | 3 = (activeStepPos + 1) as 1 | 2 | 3;
   const isClockLive = sessionRunning || sessionSec > 0;
 
   const setActiveBlock = (next: BlockDraftKey) => {
@@ -1090,12 +1139,142 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     setActiveBlock(day);
   };
 
-  const jumpToBlock = (block: 1 | 2 | 3) => {
-    if (block === 1) setActiveBlock('mobility');
-    else if (block === 2) setActiveBlock(strengthDay);
-    else setActiveBlock('cardio');
+  const jumpToPhase = (phase: BlockPhase) => {
+    if (phase === 'mobility') setActiveBlock('mobility');
+    else if (phase === 'cardio') setActiveBlock('cardio');
+    else setActiveBlock(strengthDay);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const clearBlockDrag = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    const meta = dragMetaRef.current;
+    if (meta && stepperRef.current?.hasPointerCapture?.(meta.pointerId)) {
+      try {
+        stepperRef.current.releasePointerCapture(meta.pointerId);
+      } catch {
+        // ignore release error
+      }
+    }
+    dragMetaRef.current = null;
+    setDraggingPhase(null);
+    setDragOffsetX(0);
+    if (suppressNextClickRef.current) {
+      window.setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 80);
+    }
+  };
+
+  const handleBlockPointerDown = (
+    phase: BlockPhase,
+    slotIndex: number,
+    e: React.PointerEvent<HTMLButtonElement>
+  ) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    clearBlockDrag();
+    suppressNextClickRef.current = false;
+
+    const stepperEl = stepperRef.current;
+    const rect = stepperEl?.getBoundingClientRect();
+    const originCenterX = rect
+      ? rect.left + (slotIndex + 0.5) * (rect.width / 3)
+      : e.clientX;
+
+    dragMetaRef.current = {
+      pointerId: e.pointerId,
+      phase,
+      startX: e.clientX,
+      startY: e.clientY,
+      originCenterX,
+      active: false,
+    };
+
+    holdTimerRef.current = window.setTimeout(() => {
+      const current = dragMetaRef.current;
+      if (!current) return;
+      current.active = true;
+      suppressNextClickRef.current = true;
+      setDraggingPhase(current.phase);
+      setDragOffsetX(0);
+      try {
+        stepperRef.current?.setPointerCapture?.(current.pointerId);
+      } catch {
+        // ignore pointer capture error
+      }
+      if ('vibrate' in navigator) {
+        try {
+          navigator.vibrate(25);
+        } catch {
+          // ignore
+        }
+      }
+    }, 260);
+  };
+
+  const handleStepperPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const meta = dragMetaRef.current;
+    if (!meta || meta.pointerId !== e.pointerId) return;
+
+    if (!meta.active) {
+      // Cancel press-and-hold if finger moves noticeably before hold triggers (user is scrolling)
+      const dist = Math.hypot(e.clientX - meta.startX, e.clientY - meta.startY);
+      if (dist > 12) {
+        clearBlockDrag();
+      }
+      return;
+    }
+
+    if (e.cancelable) e.preventDefault();
+    const stepperEl = stepperRef.current;
+    if (!stepperEl) return;
+
+    const rect = stepperEl.getBoundingClientRect();
+    const relX = e.clientX - rect.left;
+    const targetIdx = Math.max(0, Math.min(2, Math.floor((relX / Math.max(1, rect.width)) * 3)));
+    const curOrder = blockOrderRef.current;
+    const curIdx = curOrder.indexOf(meta.phase);
+
+    if (curIdx !== -1 && targetIdx !== curIdx) {
+      const nextOrder = [...curOrder];
+      const [moved] = nextOrder.splice(curIdx, 1);
+      nextOrder.splice(targetIdx, 0, moved);
+      onSetBlockOrder(nextOrder);
+      meta.originCenterX = rect.left + (targetIdx + 0.5) * (rect.width / 3);
+      if ('vibrate' in navigator) {
+        try {
+          navigator.vibrate(12);
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    const offset = Math.max(-56, Math.min(56, e.clientX - meta.originCenterX));
+    setDragOffsetX(offset);
+  };
+
+  const handleStepperPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const meta = dragMetaRef.current;
+    if (!meta || meta.pointerId !== e.pointerId) return;
+    clearBlockDrag();
+  };
+
+  const handleBlockClick = (phase: BlockPhase) => {
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      return;
+    }
+    if (phase === 'mobility') setActiveBlock('mobility');
+    else if (phase === 'cardio') setActiveBlock('cardio');
+    else setActiveBlock(strengthDay);
+  };
+
+  const nextPhaseInOrder: BlockPhase | null =
+    activeStepPos >= 0 && activeStepPos < 2 ? blockOrder[activeStepPos + 1] : null;
 
   const getWeightStepLbs = (ex: Exercise): number => {
     const isMicroDb = ex.id === 'forearm-armor' || ex.id === 'reverse-wrist-curl';
@@ -1162,74 +1341,84 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           </div>
         </div>
 
-        {/* 3-phase proportional bar: 10m (16.7%) | 35m (58.3%) | 15m (25%) */}
+        {/* 3-phase proportional bar dynamically scaled to custom blockOrder */}
         <div className="session-phase-bar" aria-hidden="true">
           <div
             className="session-phase-fill"
             style={{ width: `${Math.min(100, (sessionSec / 3600) * 100)}%` }}
           />
-          <span className="phase-tick" style={{ left: '16.7%' }} />
-          <span className="phase-tick" style={{ left: '75%' }} />
+          <span className="phase-tick" style={{ left: `${tick1Pct.toFixed(1)}%` }} />
+          <span className="phase-tick" style={{ left: `${tick2Pct.toFixed(1)}%` }} />
         </div>
 
-        {/* Clickable 3-Block Flow: 1. Mobility -> 2. Strength -> 3. Cardio */}
-        <div className="block-stepper" role="tablist" aria-label="Select workout block">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeBlockIndex === 1}
-            className={`block-pill block-1 ${activeBlockIndex === 1 ? 'is-active' : ''} ${
-              isClockLive && clockBlockIndex === 1 ? 'is-clock-now' : ''
-            } ${blockDoneCounts.mobility > 0 ? 'has-banked' : ''}`}
-            onClick={() => setActiveBlock('mobility')}
-          >
-            <span className="block-pill-top">
-              <span className="block-num">1</span>
-              <span className="block-title">Mobility</span>
-            </span>
-            <span className="block-sub">
-              {blockDoneCounts.mobility > 0 ? `✓ ${blockDoneCounts.mobility} saved` : '10m · Stretch'}
-            </span>
-          </button>
+        {/* Clickable & Press-and-Hold Draggable 3-Block Flow */}
+        <div
+          ref={stepperRef}
+          className={`block-stepper ${draggingPhase ? 'is-dragging' : ''}`}
+          role="tablist"
+          aria-label="Select or hold and drag to reorder workout blocks"
+          onPointerMove={handleStepperPointerMove}
+          onPointerUp={handleStepperPointerUp}
+          onPointerCancel={handleStepperPointerUp}
+        >
+          {blockOrder.map((phase, idx) => {
+            const stepNum = (idx + 1) as 1 | 2 | 3;
+            const themeClass =
+              phase === 'mobility' ? 'block-1' : phase === 'strength' ? 'block-2' : 'block-3';
+            const isSelected = activePhase === phase;
+            const isClockHere = isClockLive && clockBlockIndex === stepNum;
+            const doneCountForPhase =
+              phase === 'mobility'
+                ? blockDoneCounts.mobility
+                : phase === 'cardio'
+                  ? blockDoneCounts.cardio
+                  : strengthDoneCount;
+            const titleText =
+              phase === 'mobility' ? 'Mobility' : phase === 'cardio' ? 'Cardio' : 'Strength';
+            const subText =
+              doneCountForPhase > 0
+                ? `✓ ${doneCountForPhase} saved`
+                : phase === 'mobility'
+                  ? '10m · Stretch'
+                  : phase === 'cardio'
+                    ? '15m · Cardio'
+                    : `35m · ${strengthDay === 'dayA' ? 'Day A' : 'Day B'}`;
+            const isBeingDragged = draggingPhase === phase;
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeBlockIndex === 2}
-            className={`block-pill block-2 ${activeBlockIndex === 2 ? 'is-active' : ''} ${
-              isClockLive && clockBlockIndex === 2 ? 'is-clock-now' : ''
-            } ${strengthDoneCount > 0 ? 'has-banked' : ''}`}
-            onClick={() => setActiveBlock(strengthDay)}
-          >
-            <span className="block-pill-top">
-              <span className="block-num">2</span>
-              <span className="block-title">Strength</span>
-            </span>
-            <span className="block-sub">
-              {strengthDoneCount > 0
-                ? `✓ ${strengthDoneCount} saved`
-                : `35m · ${strengthDay === 'dayA' ? 'Day A' : 'Day B'}`}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeBlockIndex === 3}
-            className={`block-pill block-3 ${activeBlockIndex === 3 ? 'is-active' : ''} ${
-              isClockLive && clockBlockIndex === 3 ? 'is-clock-now' : ''
-            } ${blockDoneCounts.cardio > 0 ? 'has-banked' : ''}`}
-            onClick={() => setActiveBlock('cardio')}
-          >
-            <span className="block-pill-top">
-              <span className="block-num">3</span>
-              <span className="block-title">Cardio</span>
-            </span>
-            <span className="block-sub">
-              {blockDoneCounts.cardio > 0 ? `✓ ${blockDoneCounts.cardio} saved` : '15m · Finisher'}
-            </span>
-          </button>
+            return (
+              <button
+                key={phase}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                className={`block-pill ${themeClass} ${isSelected ? 'is-active' : ''} ${
+                  isClockHere ? 'is-clock-now' : ''
+                } ${doneCountForPhase > 0 ? 'has-banked' : ''} ${
+                  isBeingDragged ? 'is-dragging' : ''
+                }`}
+                style={
+                  isBeingDragged
+                    ? { transform: `translate3d(${dragOffsetX}px, -2px, 0) scale(1.04)` }
+                    : undefined
+                }
+                onPointerDown={(e) => handleBlockPointerDown(phase, idx, e)}
+                onContextMenu={(e) => e.preventDefault()}
+                onClick={() => handleBlockClick(phase)}
+              >
+                <span className="block-pill-top">
+                  <span className="block-num">{stepNum}</span>
+                  <span className="block-title">{titleText}</span>
+                </span>
+                <span className="block-sub">{subText}</span>
+              </button>
+            );
+          })}
         </div>
+        <p className={`block-reorder-hint ${draggingPhase ? 'is-active' : ''}`}>
+          {draggingPhase
+            ? 'Slide left or right to place · Release to save order'
+            : 'Hold & drag any block to customize your workout order'}
+        </p>
       </section>
 
       {/* Hands-Free Active Set Timer Dock (Stretches 30s, Farmer's Carries Stopwatch, Cardio 15m) */}
@@ -1363,9 +1552,9 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         </div>
       )}
 
-      {/* Strength Day A/B Selector (when on Block 2) + Compact Single-Row Utility Strip */}
+      {/* Strength Day A/B Selector (whenever Strength block is active) + Compact Single-Row Utility Strip */}
       <section className="routine-bar">
-        {activeBlockIndex === 2 && (
+        {activePhase === 'strength' && (
           <div className="strength-day-switch" role="tablist" aria-label="Select Strength Day">
             <button
               type="button"
@@ -2018,15 +2207,17 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           </p>
         )}
 
-        {activeBlockIndex < 3 && (
+        {nextPhaseInOrder && (
           <button
             type="button"
             className="btn-secondary btn-full next-block-btn"
-            onClick={() => jumpToBlock(activeBlockIndex === 1 ? 2 : 3)}
+            onClick={() => jumpToPhase(nextPhaseInOrder)}
           >
-            {activeBlockIndex === 1
-              ? `Next: Block 2 · Strength (${strengthDay === 'dayA' ? 'Day A' : 'Day B'}) →`
-              : 'Next: Block 3 · Cardio (15m) →'}
+            {nextPhaseInOrder === 'mobility'
+              ? `Next: Block ${activeBlockIndex + 1} · Mobility (10m) →`
+              : nextPhaseInOrder === 'cardio'
+                ? `Next: Block ${activeBlockIndex + 1} · Cardio (15m) →`
+                : `Next: Block ${activeBlockIndex + 1} · Strength (${strengthDay === 'dayA' ? 'Day A' : 'Day B'}) →`}
           </button>
         )}
 

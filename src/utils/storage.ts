@@ -1,4 +1,4 @@
-import { AppState, Profile, SetEntry, TrainingLevel } from '../types';
+import { AppState, BlockPhase, Profile, SetEntry, TrainingLevel } from '../types';
 
 const STORAGE_KEY = 'gladiator_lift_state_v1';
 const DRAFT_KEY_PREFIX = 'gladiator_lift_active_draft_v1_';
@@ -21,6 +21,24 @@ export interface PersistedWorkoutDraft {
   restEndsAtMs: number | null;
   notes: string;
   updatedAtMs: number;
+}
+
+export const DEFAULT_BLOCK_ORDER: BlockPhase[] = ['mobility', 'strength', 'cardio'];
+
+export function normalizeBlockOrder(raw: unknown): BlockPhase[] {
+  if (!Array.isArray(raw) || raw.length !== 3) {
+    return [...DEFAULT_BLOCK_ORDER];
+  }
+  const valid: BlockPhase[] = [];
+  for (const item of raw) {
+    if (
+      (item === 'mobility' || item === 'strength' || item === 'cardio') &&
+      !valid.includes(item)
+    ) {
+      valid.push(item);
+    }
+  }
+  return valid.length === 3 ? valid : [...DEFAULT_BLOCK_ORDER];
 }
 
 export function normalizeTrainingLevel(raw: unknown, fallback: TrainingLevel = 'intermediate'): TrainingLevel {
@@ -117,6 +135,7 @@ export function loadAppState(): AppState {
         p.trainingLevel,
         p.id === 'partner' ? 'beginner' : 'advanced'
       ),
+      blockOrder: normalizeBlockOrder(p.blockOrder),
     }));
     return {
       activeProfileId:
@@ -168,6 +187,7 @@ export function parseImportedState(raw: string): AppState | null {
     const normalizedProfiles: Profile[] = candidate.profiles.map((p: Profile) => ({
       ...p,
       trainingLevel: normalizeTrainingLevel(p.trainingLevel, 'advanced'),
+      blockOrder: normalizeBlockOrder(p.blockOrder),
     }));
     return {
       activeProfileId: normalizedProfiles.some((p: Profile) => p.id === candidate.activeProfileId)

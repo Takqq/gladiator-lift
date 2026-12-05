@@ -1,6 +1,7 @@
 export type WeightUnit = 'lbs' | 'kg';
 export type SexStandard = 'male' | 'female';
 export type TrainingLevel = 'beginner' | 'intermediate' | 'advanced';
+export type BlockPhase = 'mobility' | 'strength' | 'cardio';
 export type ExerciseCategory = 'pull' | 'push' | 'legs' | 'core' | 'forearm' | 'mobility' | 'cardio';
 export type RoutineKey = 'dayA' | 'dayB' | 'mobility' | 'cardio' | 'custom';
 export type ScoringType =
@@ -103,6 +104,7 @@ export interface Profile {
   unit: WeightUnit;
   sexStandard: SexStandard;
   trainingLevel: TrainingLevel;
+  blockOrder?: BlockPhase[];
   conquestXP: number;
 }
 

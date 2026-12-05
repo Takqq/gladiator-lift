@@ -441,6 +441,9 @@ export const App: React.FC = () => {
             onSetTrainingLevel={(level) =>
               handleUpdateProfile(activeProfile.id, { trainingLevel: level })
             }
+            onSetBlockOrder={(blockOrder) =>
+              handleUpdateProfile(activeProfile.id, { blockOrder })
+            }
             onCompleteSession={handleCompleteSession}
           />
         )}

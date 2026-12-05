@@ -4533,3 +4533,40 @@ img {
   color: var(--text-secondary);
   line-height: 1.35;
 }
+
+/* Press-and-Hold Block Reorder Polish */
+.block-stepper.is-dragging {
+  touch-action: none;
+}
+
+.block-pill {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.block-pill.is-dragging {
+  z-index: 6;
+  cursor: grabbing;
+  background: var(--bg-elevated);
+  border-color: var(--crimson-bright);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(217, 38, 56, 0.45);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.block-reorder-hint {
+  margin: 2px 0 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: center;
+  letter-spacing: 0.02em;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.block-reorder-hint.is-active {
+  color: var(--crimson-bright);
+  font-weight: 700;
+}
