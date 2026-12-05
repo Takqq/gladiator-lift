@@ -1,5 +1,5 @@
-import React from 'react';
-import { CategorySummary, Exercise, ExerciseBest, Profile, RankTier } from '../types';
+import React, { useState } from 'react';
+import { CategorySummary, Exercise, ExerciseBest, ExerciseCategory, Profile, RankTier } from '../types';
 import { EXERCISES } from '../data/exercises';
 import { WOW_RANK_TIERS, getNextRank, getRankForCR } from '../data/ranks';
 import { formatSetPerformance, formatWeight } from '../utils/scoring';
@@ -28,6 +28,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   onJumpToWorkout,
   onPreviewPromotion,
 }) => {
+  const [expandedBracket, setExpandedBracket] = useState<ExerciseCategory | null>(null);
   const rank = getRankForCR(overallCR);
   const nextRank = getNextRank(rank);
 
@@ -106,40 +107,141 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
         )}
       </section>
 
-      {/* 7 Training Pillar Brackets */}
+      {/* 7 Training Pillar Brackets (Tap any bracket to drill into logged & unplaced exercises) */}
       <section className="panel-section">
         <div className="section-head">
           <h2 className="section-title">Arena Brackets (7 Training Pillars)</h2>
           <p className="section-sub">
-            Your Overall CR blends your top strength lifts, tendon holds, mobility stretches, and cardio conditioning.
+            Tap any bracket to see which exercises you&apos;ve logged, which ones are unplaced, and your rating on each.
           </p>
         </div>
 
         <div className="bracket-grid">
-          {categories.map((cat) => (
-            <div key={cat.category} className="bracket-card">
-              <div className="bracket-top">
-                <RankCrest rank={cat.rank} size={46} />
-                <div>
-                  <div className="bracket-name">{cat.label}</div>
-                  <div className="bracket-rank" style={{ color: cat.rank.accentColor }}>
-                    {cat.rank.name}
+          {categories.map((cat) => {
+            const isOpen = expandedBracket === cat.category;
+            const catExercises = rankedExercises.filter((ex) => ex.category === cat.category);
+            const loggedInCat = catExercises
+              .filter((ex) => Boolean(bests[ex.id]))
+              .sort((a, b) => (bests[b.id]?.cr ?? 0) - (bests[a.id]?.cr ?? 0));
+            const unplacedInCat = catExercises.filter((ex) => !bests[ex.id]);
+
+            return (
+              <article
+                key={cat.category}
+                className={`bracket-card cat-${cat.category} ${isOpen ? 'is-open' : ''}`}
+              >
+                <button
+                  type="button"
+                  className="bracket-toggle-btn"
+                  aria-expanded={isOpen}
+                  onClick={() => setExpandedBracket(isOpen ? null : cat.category)}
+                >
+                  <div className="bracket-top">
+                    <RankCrest rank={cat.rank} size={46} />
+                    <div className="bracket-title-copy">
+                      <div className="bracket-name">{cat.label}</div>
+                      <div className="bracket-rank" style={{ color: cat.rank.accentColor }}>
+                        {cat.rank.name}
+                      </div>
+                    </div>
+                    <div className="bracket-cr-wrap">
+                      <div className="bracket-cr">{cat.cr} CR</div>
+                      <span className="bracket-chevron" aria-hidden="true">
+                        {isOpen ? '▴' : '▾'}
+                      </span>
+                    </div>
                   </div>
-                </div>
-                <div className="bracket-cr">{cat.cr} CR</div>
-              </div>
-              <div className="bracket-meta">
-                <span>
-                  {cat.loggedCount > 0
-                    ? `Top: ${cat.topExerciseName}`
-                    : 'Not placed yet'}
-                </span>
-                <span>
-                  {cat.loggedCount}/{cat.totalCount} lifts
-                </span>
-              </div>
-            </div>
-          ))}
+                  <div className="bracket-meta">
+                    <span>
+                      {cat.loggedCount > 0 ? `Top: ${cat.topExerciseName}` : 'Not placed yet'}
+                    </span>
+                    <span className="bracket-count-pill">
+                      {cat.loggedCount}/{cat.totalCount} done
+                    </span>
+                  </div>
+                </button>
+
+                {isOpen && (
+                  <div className="bracket-drawer">
+                    {loggedInCat.length > 0 && (
+                      <div className="bracket-group">
+                        <div className="bracket-group-label">
+                          Logged ({loggedInCat.length}) · Top 2 count toward bracket CR
+                        </div>
+                        <div className="bracket-ex-list">
+                          {loggedInCat.map((ex, idx) => {
+                            const best = bests[ex.id]!;
+                            const exRank = getRankForCR(best.cr);
+                            return (
+                              <button
+                                key={ex.id}
+                                type="button"
+                                className="bracket-ex-row is-logged"
+                                onClick={() => onInspectExercise(ex)}
+                              >
+                                <div className="bracket-ex-left">
+                                  <RankCrest rank={exRank} size={30} />
+                                  <div className="bracket-ex-copy">
+                                    <div className="bracket-ex-name">
+                                      <span>{ex.shortName}</span>
+                                      {idx < 2 && <span className="top2-badge">TOP {idx + 1}</span>}
+                                    </div>
+                                    <div className="bracket-ex-meta">
+                                      PR: {formatSetPerformance(ex, best.bestWeightLbs, best.bestReps, profile.unit)}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="bracket-ex-right">
+                                  <span className="bracket-ex-tier" style={{ color: exRank.accentColor }}>
+                                    {exRank.shortName}
+                                  </span>
+                                  <span className="bracket-ex-cr">{best.cr} CR</span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {unplacedInCat.length > 0 && (
+                      <div className="bracket-group">
+                        <div className="bracket-group-label">
+                          Not Logged Yet ({unplacedInCat.length})
+                        </div>
+                        <div className="bracket-ex-list">
+                          {unplacedInCat.map((ex) => {
+                            const unranked = getRankForCR(0);
+                            return (
+                              <button
+                                key={ex.id}
+                                type="button"
+                                className="bracket-ex-row is-unplaced"
+                                onClick={() => onInspectExercise(ex)}
+                              >
+                                <div className="bracket-ex-left">
+                                  <RankCrest rank={unranked} size={28} />
+                                  <div className="bracket-ex-copy">
+                                    <div className="bracket-ex-name">{ex.shortName}</div>
+                                    <div className="bracket-ex-meta">
+                                      Target: {ex.defaultSets} × {ex.defaultReps} · Tap for form
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="bracket-ex-right">
+                                  <span className="bracket-ex-unplaced">Unranked</span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       </section>
 
