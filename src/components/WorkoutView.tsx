@@ -1432,8 +1432,11 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   aria-selected={profile.trainingLevel === lvl}
                   className={`level-pill ${profile.trainingLevel === lvl ? 'is-active' : ''}`}
                   onClick={() => {
-                    onSetTrainingLevel(lvl);
-                    setShowLevelPicker(false);
+                    if (profile.trainingLevel === lvl) {
+                      setShowLevelPicker(false);
+                    } else {
+                      onSetTrainingLevel(lvl);
+                    }
                   }}
                 >
                   {TRAINING_LEVEL_META[lvl].label}
@@ -1441,8 +1444,10 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               ))}
             </div>
             <p className="level-picker-desc">
-              <strong>{TRAINING_LEVEL_META[profile.trainingLevel].label}:</strong>{' '}
-              {TRAINING_LEVEL_META[profile.trainingLevel].summary}
+              <strong>
+                {TRAINING_LEVEL_META[profile.trainingLevel].label} · {activeBlockShortLabel}:
+              </strong>{' '}
+              {ROUTINE_PRESETS[routineKey].levels[profile.trainingLevel].description}
             </p>
           </div>
         )}
