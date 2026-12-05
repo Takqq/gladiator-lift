@@ -39,6 +39,7 @@ import {
   unlockAudio,
 } from '../utils/storage';
 import { RankCrest } from './RankCrest';
+import { MuscleBodyMap } from './MuscleBodyMap';
 
 interface WorkoutViewProps {
   profile: Profile;
@@ -253,6 +254,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const [showAddLift, setShowAddLift] = useState<boolean>(false);
   const [addLiftFilter, setAddLiftFilter] = useState<ExerciseCategory | 'all'>('all');
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
+  const [muscleMapScope, setMuscleMapScope] = useState<'block' | 'all'>('block');
 
   // Mid-workout Lift Rank-Up Toast
   const [liftRankToast, setLiftRankToast] = useState<{
@@ -640,6 +642,38 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const strengthDay = workoutDraft.strengthDay;
   const draftExercises = workoutDraft.blocks[routineKey];
   const notes = workoutDraft.notes;
+
+  const blockMuscleExercises = useMemo(() => {
+    return draftExercises
+      .map((d) => EXERCISE_MAP[d.exerciseId])
+      .filter((ex): ex is Exercise => Boolean(ex))
+      .map((ex) => ({ id: ex.id, shortName: ex.shortName }));
+  }, [draftExercises]);
+
+  const fullSessionMuscleExercises = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ id: string; shortName: string }> = [];
+    for (const bk of ['mobility', strengthDay, 'cardio'] as BlockDraftKey[]) {
+      for (const d of workoutDraft.blocks[bk]) {
+        if (seen.has(d.exerciseId)) continue;
+        const ex = EXERCISE_MAP[d.exerciseId];
+        if (ex) {
+          seen.add(ex.id);
+          list.push({ id: ex.id, shortName: ex.shortName });
+        }
+      }
+    }
+    return list;
+  }, [workoutDraft.blocks, strengthDay]);
+
+  const activeBlockShortLabel =
+    routineKey === 'mobility'
+      ? 'Mobility'
+      : routineKey === 'dayA'
+        ? 'Day A'
+        : routineKey === 'dayB'
+          ? 'Day B'
+          : 'Cardio';
 
   const updateCurrentBlockExercises = (updater: (prev: DraftExercise[]) => DraftExercise[]) => {
     setWorkoutDraft((prev) => ({
@@ -1437,6 +1471,26 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           </div>
         )}
       </section>
+
+      {/* Live Interactive Block Muscle Map */}
+      <MuscleBodyMap
+        exercises={muscleMapScope === 'block' ? blockMuscleExercises : fullSessionMuscleExercises}
+        title={
+          muscleMapScope === 'block'
+            ? `${activeBlockShortLabel} Muscle Map`
+            : 'Full Session Muscle Map'
+        }
+        subtitle="Tap any muscle to inspect exercises."
+        collapsible
+        defaultOpen
+        storageKey="gladiator_lift_muscle_map_open_v1"
+        scopeToggle={{
+          activeScope: muscleMapScope,
+          onChangeScope: setMuscleMapScope,
+          blockLabel: activeBlockShortLabel,
+          allCount: fullSessionMuscleExercises.length,
+        }}
+      />
 
       {/* Exercise Cards */}
       <section className="exercise-list" aria-label="Active workout exercises">

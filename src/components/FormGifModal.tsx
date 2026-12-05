@@ -9,6 +9,7 @@ import {
   getStandardTargetLabel,
 } from '../utils/scoring';
 import { RankCrest } from './RankCrest';
+import { MuscleBodyMap } from './MuscleBodyMap';
 
 interface FormGifModalProps {
   exercise: Exercise | null;
@@ -158,6 +159,12 @@ export const FormGifModal: React.FC<FormGifModalProps> = ({
             <span className="transfer-tag">Climbing Transfer</span>
             <p>{exercise.climbingTransfer}</p>
           </div>
+
+          <MuscleBodyMap
+            exercises={[{ id: exercise.id, shortName: exercise.shortName }]}
+            title="Muscles Targeted"
+            compact
+          />
 
           {history.length > 0 && (
             <div className="past-records-block">
