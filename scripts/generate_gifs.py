@@ -1894,9 +1894,141 @@ def render_twist_stance():
     return save_gif("twist-stance.gif", frames)
 
 
+def render_copenhagen_plank():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        p, phase, tens = rep_wave(u, 0.30, 0.72)
+        phase_lbl = "LIFT" if phase == "DRIVE" else ("HOLD" if phase == "HOLD" else "LOWER")
+        img, draw = make_base_frame(
+            "Copenhagen Adductor Plank",
+            phase_lbl,
+            "Top inner foot on bench · Stack hips tall · Squeeze adductor",
+            u,
+            tens,
+        )
+
+        floor_y = 396
+        draw.line([(60, floor_y), (700, floor_y)], fill=FLOOR, width=5)
+
+        # Flat bench supporting top leg on the right
+        draw.rectangle([458, 266, 638, 294], fill=STEEL_DARK, outline=STEEL_MID, width=3)
+        draw.line([(484, 294), (484, floor_y)], fill=STEEL_MID, width=10)
+        draw.line([(612, 294), (612, floor_y)], fill=STEEL_MID, width=10)
+
+        # Bottom forearm & elbow planted on floor
+        elbow = (188, floor_y - 14)
+        wrist = (246, floor_y - 14)
+        shoulder = (192, lerp(276, 264, p))
+        hip = (356, lerp(304, 260, p))
+        top_ankle = (526, 256)
+
+        # Bottom hovering leg tucked cleanly beneath the bench
+        bot_knee = (426, lerp(352, 314, p))
+        bot_foot = (492, lerp(356, 316, p))
+        draw_limb(draw, hip, bot_knee, 18, BODY_DIM)
+        draw_limb(draw, bot_knee, bot_foot, 15, BODY_DIM)
+
+        # Supporting bottom arm (vertical humerus + flat forearm)
+        draw_limb(draw, shoulder, elbow, 16, BODY)
+        draw_limb(draw, elbow, wrist, 14, BODY)
+
+        # Straight side-plank torso + head
+        adductor_col = blend_color(BODY, CRIMSON, 0.3 + 0.7 * tens)
+        draw_limb(draw, shoulder, hip, 30, BODY, outline_joint=False)
+        draw_head(draw, (shoulder[0] - 46, shoulder[1] - 8), 20)
+
+        # Top loaded leg anchored on top of bench (crimson adductor glow!)
+        top_knee = ((hip[0] + top_ankle[0]) * 0.5, (hip[1] + top_ankle[1]) * 0.5 - 2)
+        draw_limb(draw, hip, top_knee, 21, adductor_col)
+        draw_limb(draw, top_knee, top_ankle, 16, BODY)
+        draw.line([(top_ankle[0] - 6, 256), (top_ankle[0] + 18, 240)], fill=BODY, width=9)
+
+        # Top arm braced on hip for balance
+        top_elbow = (shoulder[0] + 62, shoulder[1] - 46)
+        draw_limb(draw, shoulder, top_elbow, 13, BODY)
+        draw_limb(draw, top_elbow, (hip[0] - 18, hip[1] - 12), 12, BODY)
+
+        # Upward hip-stack vector arrow
+        draw_arrow(draw, (356, 368), (356, 322), CRIMSON_BRIGHT, 5)
+        frames.append(img)
+    return save_gif("copenhagen-plank.gif", frames)
+
+
+def render_dead_hang():
+    frames = []
+    N = 64
+    for i in range(N):
+        u = i / N
+        # Gentle passive -> active shoulder decompression breathing cycle
+        p, phase, tens = rep_wave(u, 0.35, 0.65)
+        phase_lbl = "DECOMPRESS" if phase == "DRIVE" else ("HOLD" if phase == "HOLD" else "SETTLE")
+        img, draw = make_base_frame(
+            "Timed Dead Hang (Tendon)",
+            phase_lbl,
+            "Locked elbows · Full grip wrap · Relaxed long lats & shoulders",
+            u,
+            0.45 + 0.55 * tens,
+        )
+
+        # Pull-up bar & uprights
+        bar_y = 108
+        draw.line([(160, bar_y), (600, bar_y)], fill=STEEL_LIGHT, width=9)
+        draw.line([(178, bar_y), (178, 412)], fill=STEEL_MID, width=8)
+        draw.line([(582, bar_y), (582, 412)], fill=STEEL_MID, width=8)
+
+        # Hands gripping shoulder-width overhand
+        l_hand = (324, bar_y)
+        r_hand = (436, bar_y)
+
+        # Subtle vertical shoulder decompression sink (12px elongation)
+        sink = lerp(0.0, 12.0, p)
+        l_sh = (336, 206 + sink)
+        r_sh = (424, 206 + sink)
+        l_elb = ((l_hand[0] + l_sh[0]) * 0.5, (l_hand[1] + l_sh[1]) * 0.5)
+        r_elb = ((r_hand[0] + r_sh[0]) * 0.5, (r_hand[1] + r_sh[1]) * 0.5)
+
+        tendon_col = blend_color(BODY, CRIMSON, 0.35 + 0.65 * tens)
+
+        # Straight arms & forearms glowing crimson (forearm flexors, distal biceps, shoulder capsule)
+        draw_limb(draw, l_hand, l_elb, 14, tendon_col)
+        draw_limb(draw, l_elb, l_sh, 16, tendon_col)
+        draw_limb(draw, r_hand, r_elb, 14, tendon_col)
+        draw_limb(draw, r_elb, r_sh, 16, tendon_col)
+
+        # Shoulder capsule highlight rings
+        for sx, sy in [l_sh, r_sh]:
+            draw.ellipse([sx - 13, sy - 13, sx + 13, sy + 13], outline=CRIMSON_BRIGHT, width=3)
+
+        # Torso & head
+        hip_y = 304 + sink
+        draw.polygon(
+            [(l_sh[0] - 4, l_sh[1]), (r_sh[0] + 4, r_sh[1]), (410, hip_y), (350, hip_y)],
+            fill=BODY,
+        )
+        # Subtle lat stretch highlight along torso sides
+        draw.line([(l_sh[0] - 3, l_sh[1] + 6), (351, hip_y - 8)], fill=tendon_col, width=7)
+        draw.line([(r_sh[0] + 3, r_sh[1] + 6), (409, hip_y - 8)], fill=tendon_col, width=7)
+        draw_head(draw, (380, 174 + sink * 0.7), 20)
+
+        # Clean hollow-body straight legs (staying well above footer!)
+        draw_limb(draw, (362, hip_y), (362, 356 + sink * 0.4), 18, BODY)
+        draw_limb(draw, (362, 356 + sink * 0.4), (362, 398 + sink * 0.2), 14, BODY)
+        draw_limb(draw, (398, hip_y), (398, 356 + sink * 0.4), 18, BODY)
+        draw_limb(draw, (398, 356 + sink * 0.4), (398, 398 + sink * 0.2), 14, BODY)
+
+        # Downward traction arrows showing decompression vector
+        draw_arrow(draw, (246, 175), (246, 232), CRIMSON_BRIGHT, 4)
+        draw_arrow(draw, (514, 175), (514, 232), CRIMSON_BRIGHT, 4)
+        frames.append(img)
+    return save_gif("dead-hang.gif", frames)
+
+
 def main():
     jobs = [
         ("pull-ups.gif", render_pull_ups),
+        ("dead-hang.gif", render_dead_hang),
         ("lat-pulldown.gif", render_lat_pulldown),
         ("scapular-shrugs.gif", lambda: render_scapular_shrugs("scapular-shrugs.gif", "Scapular Pull-Up Shrug")),
         ("cable-scap-pull.gif", render_cable_scap_pull),
@@ -1914,6 +2046,7 @@ def main():
         ("goblet-split-squat.gif", render_goblet_split_squat),
         ("hip-thrust.gif", render_hip_thrust),
         ("twist-stance.gif", render_twist_stance),
+        ("copenhagen-plank.gif", render_copenhagen_plank),
         ("hamstring-curl.gif", render_hamstring_curl),
         ("face-pulls.gif", render_face_pulls),
         ("external-rotation.gif", render_external_rotation),
