@@ -199,7 +199,7 @@ export const FormGifModal: React.FC<FormGifModalProps> = ({
             <div className="standards-block">
               <div className="standards-header">
                 <h3 className="subhead">
-                  WoW Arena Rank Targets ({profile.name}, {Math.round(profile.bodyweightLbs)} lbs)
+                  Division Rank Targets ({profile.name}, {Math.round(profile.bodyweightLbs)} lbs)
                 </h3>
                 {best && (
                   <span className="current-rank-pill">

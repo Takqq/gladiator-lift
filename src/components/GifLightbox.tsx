@@ -114,7 +114,7 @@ export const GifLightbox: React.FC<GifLightboxProps> = ({
                   onOpenFullGuide(target);
                 }}
               >
-                WoW Rank Targets
+                Division Rank Targets
               </button>
             )}
           </div>

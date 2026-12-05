@@ -1708,7 +1708,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                     type="button"
                     className="inline-gif-copy-btn"
                     onClick={() => onInspectExercise(ex)}
-                    aria-label={`Open full form cues and WoW rank targets for ${ex.name}`}
+                    aria-label={`Open full form cues and Division rank targets for ${ex.name}`}
                   >
                     <span className="inline-gif-tempo">{ex.tempo}</span>
                     <p className="inline-gif-cue">{ex.cues[0]}</p>

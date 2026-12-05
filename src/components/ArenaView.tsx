@@ -308,10 +308,10 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
         </div>
       </section>
 
-      {/* Full WoW PvP Ladder Reference */}
+      {/* Full Division Ladder Reference */}
       <section className="panel-section">
         <div className="section-head">
-          <h2 className="section-title">WoW PvP Division Ladder</h2>
+          <h2 className="section-title">Division Ladder</h2>
           <p className="section-sub">
             Every tier from Unranked Initiate to Rank 1 Gladiator (2700+ CR). Tap any tier to
             preview its rank-up animation.

@@ -2,7 +2,7 @@
   "id": "/gladiator-lift/",
   "name": "Gladiator Lift: Arena Strength Tracker",
   "short_name": "Gladiator Lift",
-  "description": "WoW PvP ranked gym & climbing strength tracker with 4s biomechanical form GIFs.",
+  "description": "Division-ranked gym, mobility & climbing strength tracker with looping form GIFs.",
   "start_url": "/gladiator-lift/",
   "scope": "/gladiator-lift/",
   "display": "standalone",

@@ -49,8 +49,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <div className="section-head">
           <h1 className="section-title">Form GIF Codex</h1>
           <p className="section-sub">
-            Every strength, mobility, and conditioning exercise with a looping form demo and WoW
-            Arena rank standards.
+            Every strength, mobility, and conditioning exercise with a looping form demo and
+            Division rank standards.
           </p>
         </div>
 

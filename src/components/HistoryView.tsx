@@ -438,7 +438,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         <div className="section-head">
           <h2 className="section-title">Profile Calibration ({profile.name})</h2>
           <p className="section-sub">
-            Bodyweight and division calibration directly scale your WoW Arena CR targets.
+            Bodyweight and division calibration directly scale your Division CR targets.
           </p>
         </div>
 
