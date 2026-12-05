@@ -253,6 +253,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const [showInlineGifs, setShowInlineGifs] = useState<boolean>(true);
   const [showAddLift, setShowAddLift] = useState<boolean>(false);
   const [addLiftFilter, setAddLiftFilter] = useState<ExerciseCategory | 'all'>('all');
+  const [addLiftQuery, setAddLiftQuery] = useState<string>('');
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [muscleMapScope, setMuscleMapScope] = useState<'block' | 'all'>('block');
 
@@ -1129,7 +1130,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             <span className="clock-next-tag">
               {isClockLive
                 ? `Block ${clockBlockIndex}`
-                : `Next: ${recommendedStrengthDay === 'dayA' ? 'Day A' : 'Day B'}`}
+                : `${draftExercises.filter((d) => d.sets.length > 0 && d.sets.every((s) => s.completed)).length}/${draftExercises.length} lifts`}
             </span>
           </div>
           <div className="clock-actions">
@@ -1410,10 +1411,26 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           <div className="add-lift-drawer">
             <div className="add-lift-header">
               <span>Add any exercise to this session</span>
-              <button type="button" className="btn-ghost" onClick={() => setShowAddLift(false)}>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => {
+                  setShowAddLift(false);
+                  setAddLiftQuery('');
+                }}
+              >
                 Close
               </button>
             </div>
+
+            <input
+              type="search"
+              className="text-input add-lift-search"
+              placeholder={`Search ${EXERCISES.length} exercises or muscles...`}
+              aria-label="Search exercises to add"
+              value={addLiftQuery}
+              onChange={(e) => setAddLiftQuery(e.target.value)}
+            />
 
             <div className="add-lift-filters" role="tablist" aria-label="Filter lifts by category">
               <button
@@ -1446,7 +1463,16 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   (a, b) =>
                     CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)
                 )
-                .filter((ex) => addLiftFilter === 'all' || ex.category === addLiftFilter)
+                .filter((ex) => {
+                  if (addLiftFilter !== 'all' && ex.category !== addLiftFilter) return false;
+                  const q = addLiftQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    ex.name.toLowerCase().includes(q) ||
+                    ex.shortName.toLowerCase().includes(q) ||
+                    ex.targetMuscles.toLowerCase().includes(q)
+                  );
+                })
                 .map((ex) => {
                   const alreadyIn = draftExercises.some((d) => d.exerciseId === ex.id);
                   return (
@@ -1482,7 +1508,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         }
         subtitle="Tap any muscle to inspect exercises."
         collapsible
-        defaultOpen
+        defaultOpen={false}
         storageKey="gladiator_lift_muscle_map_open_v1"
         scopeToggle={{
           activeScope: muscleMapScope,
@@ -1568,15 +1594,11 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                       </div>
                       <h3 className="exercise-name">{ex.name}</h3>
                       <div className="exercise-subline">
-                        <span>Target: {ex.defaultSets} × {ex.defaultReps}</span>
+                        <span className="sub-pill">Target: {ex.defaultSets} × {ex.defaultReps}</span>
                         {lastEntry && (
-                          <>
-                            <span>·</span>
-                            <span>Last: {lastEntry.bestDisplay}</span>
-                          </>
+                          <span className="sub-pill">Last: {lastEntry.bestDisplay}</span>
                         )}
-                        <span>·</span>
-                        <span>
+                        <span className={`sub-pill ${prevBest ? 'is-pr' : ''}`}>
                           {isCompletionOnly
                             ? 'Conquest XP'
                             : prevBest

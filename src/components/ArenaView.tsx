@@ -104,6 +104,12 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             <span className="meta-label">Tonnage</span>
             <strong>{formatWeight(totalVolumeLbs, profile.unit)}</strong>
           </div>
+          <div className="telemetry-item">
+            <span className="meta-label">Lifts Placed</span>
+            <strong>
+              {Object.keys(bests).length} / {rankedExercises.length}
+            </strong>
+          </div>
         </div>
 
         {sessionCount === 0 && (

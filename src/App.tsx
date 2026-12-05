@@ -498,7 +498,32 @@ export const App: React.FC = () => {
             onClick={() => setActiveTab(item.id)}
           >
             <span className="mobile-nav-indicator" aria-hidden="true" />
-            <span>{item.label}</span>
+            <span className="mobile-nav-icon" aria-hidden="true">
+              {item.id === 'workout' && (
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
+                </svg>
+              )}
+              {item.id === 'arena' && (
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6l7-3z" />
+                  <path d="M12 8l2 4-2 4-2-4 2-4z" />
+                </svg>
+              )}
+              {item.id === 'library' && (
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                  <polygon points="10,8.5 16,12 10,15.5" fill="currentColor" stroke="none" />
+                </svg>
+              )}
+              {item.id === 'history' && (
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <polyline points="12 7 12 12 15.5 14" />
+                </svg>
+              )}
+            </span>
+            <span className="mobile-nav-label">{item.label}</span>
           </button>
         ))}
       </nav>

@@ -13,6 +13,7 @@ import {
 import { EXERCISE_MAP, EXERCISES } from '../data/exercises';
 import { getRankForCR } from '../data/ranks';
 import {
+  computeSessionVolumeLbs,
   displayToLbs,
   formatImprovementDelta,
   formatSetPerformance,
@@ -246,7 +247,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               const isOpen = expandedId === sess.id;
               const delta = sess.crAfter - sess.crBefore;
               const postRank = getRankForCR(sess.crAfter);
-              const mins = Math.max(1, Math.round(sess.durationSec / 60));
+              const safeDurationSec = Number.isFinite(sess.durationSec) ? sess.durationSec : 0;
+              const mins = safeDurationSec > 0 ? Math.max(1, Math.round(safeDurationSec / 60)) : 0;
+              const safeVol = Number.isFinite(sess.totalVolumeLbs)
+                ? sess.totalVolumeLbs
+                : computeSessionVolumeLbs(sess.exercises, profile.bodyweightLbs);
 
               return (
                 <article key={sess.id} className="history-card">
@@ -261,7 +266,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       <div>
                         <div className="history-title">{sess.routineLabel}</div>
                         <div className="history-meta">
-                          {formatDate(sess.dateISO)} · {mins} min · {sess.exercises.length} exercises
+                          {formatDate(sess.dateISO)}
+                          {mins > 0 ? ` · ${mins} min` : ''} · {sess.exercises.length} exercises
                         </div>
                       </div>
                     </div>
@@ -270,7 +276,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         {delta > 0 ? `+${delta} CR` : `${sess.crAfter} CR`}
                       </span>
                       <span className="history-vol">
-                        {formatWeight(sess.totalVolumeLbs, profile.unit)}
+                        {formatWeight(safeVol, profile.unit)}
                       </span>
                     </div>
                   </button>

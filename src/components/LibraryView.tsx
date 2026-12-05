@@ -58,7 +58,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <input
             type="search"
             className="text-input"
-            placeholder="Search exercise, muscle, or climbing cue..."
+            placeholder={`Search ${EXERCISES.length} lifts, muscles, or cues...`}
             aria-label="Search exercises"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

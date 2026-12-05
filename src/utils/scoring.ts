@@ -28,7 +28,8 @@ export function displayToLbs(val: number, unit: WeightUnit): number {
 }
 
 export function formatWeight(lbs: number, unit: WeightUnit): string {
-  const v = lbsToDisplay(lbs, unit);
+  const safeLbs = Number.isFinite(lbs) ? lbs : 0;
+  const v = lbsToDisplay(safeLbs, unit);
   return `${v} ${unit}`;
 }
 
@@ -258,7 +259,14 @@ export function computeArenaSummary(
     overallCR = Math.round(avg * breadthFactor);
   }
 
-  const totalVolumeLbs = profileSessions.reduce((sum, s) => sum + s.totalVolumeLbs, 0);
+  const totalVolumeLbs = profileSessions.reduce(
+    (sum, s) =>
+      sum +
+      (Number.isFinite(s.totalVolumeLbs)
+        ? s.totalVolumeLbs
+        : computeSessionVolumeLbs(s.exercises, profile.bodyweightLbs)),
+    0
+  );
 
   return {
     overallCR,
