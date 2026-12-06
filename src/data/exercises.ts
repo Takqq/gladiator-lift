@@ -1290,6 +1290,32 @@ export const EXERCISES: Exercise[] = [
       female: { combatant: 15, challenger: 28, rival: 42, duelist: 55, elite: 70, gladiator: 85, r1Gladiator: 105 },
     },
   },
+  {
+    id: 'endless-rope-pull',
+    name: 'Endless Rope Trainer (Continuous Rope Pull)',
+    shortName: 'Endless Rope Pull',
+    category: 'cardio',
+    routineGroup: 'cardio',
+    gifFile: 'endless-rope-pull.gif',
+    videoUrl: 'https://www.youtube.com/watch?v=RDu_leP4QGY',
+    defaultSets: 1,
+    defaultReps: '10 min',
+    restSec: 0,
+    tempo: 'Steady hand-over-hand pull (10-15 min)',
+    targetMuscles: 'Lats, Forearms, Biceps, Upper Back, Core, Aerobic Engine',
+    climbingTransfer: 'Ultimate commercial-gym climbing endurance simulator — builds deep forearm and lat stamina.',
+    cues: [
+      'Dial machine tension to a sustainable hand-over-hand pulling resistance (standing, half-kneeling, or seated).',
+      'Reach tall overhead, engage shoulder blades down, and pull continuously hand-over-hand with crisp rhythm.',
+      'Use 1-tap 10m Countdown or Stopwatch (Max) to track continuous climb time.',
+    ],
+    scoringType: 'timed_hold',
+    durationUnit: 'min',
+    standards: {
+      male: { combatant: 5, challenger: 8, rival: 12, duelist: 16, elite: 20, gladiator: 25, r1Gladiator: 35 },
+      female: { combatant: 4, challenger: 7, rival: 10, duelist: 14, elite: 18, gladiator: 22, r1Gladiator: 30 },
+    },
+  },
 
   // =========================================================================
   // BONUS SWAPPABLE GYM LIFTS (FOR CUSTOM SESSIONS / DAY B SWAPS)
@@ -1721,16 +1747,16 @@ export const ROUTINE_PRESETS = {
     targetMinutes: 15,
     levels: {
       beginner: {
-        description: 'Pick any finisher: Incline Treadmill, Backward Incline, Concept2 Rower, Cardio Bike, Elliptical, Curved Treadmill, or Battle Ropes.',
-        exerciseIds: ['incline-walk', 'backward-incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill', 'battle-ropes'],
+        description: 'Pick any finisher: Incline Treadmill, Backward Incline, Concept2 Rower, Cardio Bike, Elliptical, Curved Treadmill, Battle Ropes, or Endless Rope Pull.',
+        exerciseIds: ['incline-walk', 'backward-incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill', 'battle-ropes', 'endless-rope-pull'],
       },
       intermediate: {
-        description: 'Pick any finisher: Incline Treadmill, Backward Incline, Concept2 Rower, Cardio Bike, Elliptical, Curved Treadmill, or Battle Ropes.',
-        exerciseIds: ['incline-walk', 'backward-incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill', 'battle-ropes'],
+        description: 'Pick any finisher: Incline Treadmill, Backward Incline, Concept2 Rower, Cardio Bike, Elliptical, Curved Treadmill, Battle Ropes, or Endless Rope Pull.',
+        exerciseIds: ['incline-walk', 'backward-incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill', 'battle-ropes', 'endless-rope-pull'],
       },
       advanced: {
-        description: 'Pick any finisher: Incline Treadmill, Backward Incline, Concept2 Rower, Cardio Bike, Elliptical, Curved Treadmill, or Battle Ropes.',
-        exerciseIds: ['incline-walk', 'backward-incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill', 'battle-ropes'],
+        description: 'Pick any finisher: Incline Treadmill, Backward Incline, Concept2 Rower, Cardio Bike, Elliptical, Curved Treadmill, Battle Ropes, or Endless Rope Pull.',
+        exerciseIds: ['incline-walk', 'backward-incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill', 'battle-ropes', 'endless-rope-pull'],
       },
     },
   },
