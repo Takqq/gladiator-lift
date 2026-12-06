@@ -8,6 +8,7 @@ import {
   Profile,
   RoutineKey,
   SetEntry,
+  TrainingLevel,
   WorkoutSession,
 } from '../types';
 import {
@@ -278,6 +279,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [showAddLift, setShowAddLift] = useState<boolean>(false);
   const [addLiftFilter, setAddLiftFilter] = useState<ExerciseCategory | 'all'>('all');
+  const [addLiftDiffFilter, setAddLiftDiffFilter] = useState<TrainingLevel | 'all'>('all');
   const [addLiftQuery, setAddLiftQuery] = useState<string>('');
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [muscleMapScope, setMuscleMapScope] = useState<'block' | 'all'>('block');
@@ -1675,6 +1677,25 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               ))}
             </div>
 
+            <div className="add-lift-diff-filters" role="tablist" aria-label="Filter lifts by difficulty">
+              {(['all', 'beginner', 'intermediate', 'advanced'] as Array<TrainingLevel | 'all'>).map(
+                (lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    role="tab"
+                    aria-selected={addLiftDiffFilter === lvl}
+                    className={`diff-filter-chip diff-${lvl} ${
+                      addLiftDiffFilter === lvl ? 'is-active' : ''
+                    }`}
+                    onClick={() => setAddLiftDiffFilter(lvl)}
+                  >
+                    {lvl === 'all' ? 'All Levels' : TRAINING_LEVEL_META[lvl].label}
+                  </button>
+                )
+              )}
+            </div>
+
             <div className="add-lift-grid">
               {[...EXERCISES]
                 .sort(
@@ -1683,9 +1704,10 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 )
                 .filter((ex) => {
                   if (addLiftFilter !== 'all' && ex.category !== addLiftFilter) return false;
+                  const diff = getExerciseDifficulty(ex);
+                  if (addLiftDiffFilter !== 'all' && diff !== addLiftDiffFilter) return false;
                   const q = addLiftQuery.trim().toLowerCase();
                   if (!q) return true;
-                  const diff = getExerciseDifficulty(ex);
                   return (
                     ex.name.toLowerCase().includes(q) ||
                     ex.shortName.toLowerCase().includes(q) ||

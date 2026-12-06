@@ -783,7 +783,7 @@ export const EXERCISES: Exercise[] = [
     name: "Farmer's Carries (Heavy Walk)",
     shortName: "Farmer's Carry",
     category: 'forearm',
-    routineGroup: 'dayA',
+    routineGroup: 'bonus',
     gifFile: 'farmers-carry.gif',
     videoUrl: 'https://www.youtube.com/watch?v=NH7Xv-7NQNQ',
     defaultSets: 3,
@@ -1687,16 +1687,16 @@ export const ROUTINE_PRESETS = {
     targetMinutes: 35,
     levels: {
       beginner: {
-        description: "Lat Pulldown, 1-Arm DB Row, Cable Scap Pulls, Dead Bugs, Bent-Knee Tucks, 6-Degree Forearm Armor, Farmer's Carries.",
-        exerciseIds: ['lat-pulldown', 'single-arm-db-row', 'cable-scap-pull', 'dead-bug', 'lying-knee-tuck', 'forearm-armor', 'farmers-carry'],
+        description: 'Lat Pulldown, 1-Arm DB Row, Cable Scap Pulls, Dead Bugs, Bent-Knee Tucks, 6-Degree Forearm Armor.',
+        exerciseIds: ['lat-pulldown', 'single-arm-db-row', 'cable-scap-pull', 'dead-bug', 'lying-knee-tuck', 'forearm-armor'],
       },
       intermediate: {
-        description: "Strict Pull-Ups, 1-Arm DB Row, Scap Shrugs, Hanging Leg Raises, Cable Pallof Press, 6-Degree Forearm Armor, Farmer's Carries.",
-        exerciseIds: ['pull-ups', 'single-arm-db-row', 'scapular-shrugs', 'hanging-leg-raise', 'pallof-press', 'forearm-armor', 'farmers-carry'],
+        description: 'Strict Pull-Ups, 1-Arm DB Row, Scap Shrugs, Hanging Leg Raises, Cable Pallof Press, 6-Degree Forearm Armor.',
+        exerciseIds: ['pull-ups', 'single-arm-db-row', 'scapular-shrugs', 'hanging-leg-raise', 'pallof-press', 'forearm-armor'],
       },
       advanced: {
-        description: "Strict / Weighted Pull-Ups, 1-Arm DB Row, Scap Shrugs, Dragon Flags, Hanging Leg Raises, 6-Degree Forearm Armor, Farmer's Carries, Dead Hangs.",
-        exerciseIds: ['pull-ups', 'single-arm-db-row', 'scapular-shrugs', 'dragon-flag', 'hanging-leg-raise', 'forearm-armor', 'farmers-carry', 'dead-hang'],
+        description: 'Strict / Weighted Pull-Ups, 1-Arm DB Row, Scap Shrugs, Dragon Flags, Hanging Leg Raises, 6-Degree Forearm Armor, Dead Hangs.',
+        exerciseIds: ['pull-ups', 'single-arm-db-row', 'scapular-shrugs', 'dragon-flag', 'hanging-leg-raise', 'forearm-armor', 'dead-hang'],
       },
     },
   },

@@ -5063,3 +5063,46 @@ img {
   min-height: 46px;
   font-size: 14px;
 }
+
+.add-lift-diff-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.diff-filter-chip {
+  min-height: 34px;
+  padding: 5px 4px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.diff-filter-chip.is-active {
+  color: var(--text-primary);
+  border-color: var(--crimson);
+  background: rgba(217, 38, 56, 0.14);
+}
+
+.diff-filter-chip.diff-beginner.is-active {
+  border-color: #84c9a0;
+  background: rgba(132, 201, 160, 0.14);
+  color: #a9e3c0;
+}
+
+.diff-filter-chip.diff-intermediate.is-active {
+  border-color: #e6c06e;
+  background: rgba(230, 192, 110, 0.15);
+  color: #f4d690;
+}
+
+.diff-filter-chip.diff-advanced.is-active {
+  border-color: #eb7a88;
+  background: rgba(235, 122, 136, 0.16);
+  color: #ff9ea9;
+}
