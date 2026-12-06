@@ -1678,6 +1678,116 @@ export const EXERCISES: Exercise[] = [
       female: { combatant: 0.25, challenger: 0.45, rival: 0.65, duelist: 0.85, elite: 1.02, gladiator: 1.20, r1Gladiator: 1.45 },
     },
   },
+
+  // =========================================================================
+  // ISOMETRIC TENDON ARMOR PACK (HIGH-STIFFNESS, JOINT-SAFE STATIC HOLDS)
+  // =========================================================================
+  {
+    id: 'wall-sit-iso',
+    name: 'Wall Sit Isometric Hold (Patellar Tendon Armor)',
+    shortName: 'Wall Sit Iso',
+    category: 'legs',
+    routineGroup: 'bonus',
+    gifFile: 'wall-sit-iso.gif',
+    videoUrl: 'https://www.youtube.com/watch?v=cWTZ8Am1Ee0',
+    defaultSets: 3,
+    defaultReps: '45s',
+    restSec: 60,
+    tempo: '45s rock-solid isometric hold',
+    targetMuscles: 'Quads (VMO), Patellar Tendon, Glutes, Core',
+    climbingTransfer: 'Builds dense patellar tendon stiffness and knee pain-relief at zero impact — safe for all ages.',
+    cues: [
+      'Press your back flat against a wall and slide down until knees are at 90 degrees (or slightly higher for beginner knee comfort).',
+      'Stack knees directly over mid-foot, keep hands off your thighs, and drive feet hard into the floor.',
+      'Hold steady for 45 seconds with calm nasal breathing — use the 1-tap Countdown or Stopwatch timer.',
+    ],
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
+    standards: {
+      male: { combatant: 30, challenger: 45, rival: 65, duelist: 90, elite: 120, gladiator: 150, r1Gladiator: 210 },
+      female: { combatant: 25, challenger: 40, rival: 55, duelist: 75, elite: 100, gladiator: 130, r1Gladiator: 180 },
+    },
+  },
+  {
+    id: 'lock-off-hold',
+    name: '90° Pull-Up Lock-Off Hold (Elbow & Back Iso)',
+    shortName: '90° Lock-Off Hold',
+    category: 'pull',
+    routineGroup: 'bonus',
+    gifFile: 'lock-off-hold.gif',
+    videoUrl: 'https://www.youtube.com/watch?v=8lo0xIDo4fs',
+    defaultSets: 3,
+    defaultReps: '20s',
+    restSec: 90,
+    tempo: 'Hold static at 90° elbow bend',
+    targetMuscles: 'Lats, Biceps Tendon, Brachialis, Forearm Flexors, Scapulae',
+    climbingTransfer: 'Directly fortifies distal biceps/elbow tendons and static climbing lock-off power.',
+    cues: [
+      'Pull up to the top of the bar (or jump up) and lower smoothly until elbows hit a crisp 90-degree bend.',
+      'Pack shoulder blades down and back, brace hollow-body core, and freeze completely still without shrugging.',
+      'Hold for target seconds or test max static time with Stopwatch — lower slowly when done.',
+    ],
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
+    standards: {
+      male: { combatant: 10, challenger: 18, rival: 28, duelist: 40, elite: 55, gladiator: 70, r1Gladiator: 90 },
+      female: { combatant: 6, challenger: 12, rival: 20, duelist: 30, elite: 42, gladiator: 55, r1Gladiator: 75 },
+    },
+  },
+  {
+    id: 'iso-calf-hold',
+    name: 'Single-Leg Isometric Calf Hold (Achilles Tendon)',
+    shortName: 'Iso Calf Hold',
+    category: 'legs',
+    routineGroup: 'bonus',
+    gifFile: 'iso-calf-hold.gif',
+    videoUrl: 'https://www.youtube.com/watch?v=arLsa_isSOw',
+    defaultSets: 3,
+    defaultReps: '45s / side',
+    restSec: 45,
+    tempo: '45s high-heel isometric per side',
+    targetMuscles: 'Achilles Tendon, Soleus, Gastrocnemius, Foot Arch',
+    climbingTransfer: 'Gold-standard Achilles tendon stiffness builder for tiny footholds, edging, and running resilience.',
+    cues: [
+      'Stand on the edge of a step or flat floor with light fingertip support on a wall for balance.',
+      'Rise onto both toes, lift one foot cleanly off, and hold your heel high at mid-to-top range.',
+      'Keep your ankle stacked straight (zero rolling outward) for 45 seconds per leg; bend knee slightly to target deep soleus.',
+    ],
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
+    isPerSide: true,
+    standards: {
+      male: { combatant: 25, challenger: 40, rival: 55, duelist: 75, elite: 95, gladiator: 120, r1Gladiator: 150 },
+      female: { combatant: 20, challenger: 35, rival: 50, duelist: 65, elite: 85, gladiator: 105, r1Gladiator: 135 },
+    },
+  },
+  {
+    id: 'iso-split-squat-hold',
+    name: 'Isometric Split Squat Hold (Knee & Hip Armor)',
+    shortName: 'Iso Split Squat',
+    category: 'legs',
+    routineGroup: 'bonus',
+    gifFile: 'iso-split-squat-hold.gif',
+    videoUrl: 'https://www.youtube.com/watch?v=9-E7YW2WAlM',
+    defaultSets: 3,
+    defaultReps: '35s / side',
+    restSec: 60,
+    tempo: '35s hover hold per side',
+    targetMuscles: 'Quads, Patellar Tendon, Glutes, Hip Flexors, Adductors',
+    climbingTransfer: 'Builds deep single-leg tendon stability and lower-body stiffness with zero joint impact.',
+    cues: [
+      'Step into a split stance and lower smoothly until your back knee hovers 1–2 inches above the floor.',
+      'Keep torso tall, front shin vertical or slightly forward, and press firmly through your whole front foot.',
+      'Hold completely motionless for 35 seconds per side without resting the back knee down.',
+    ],
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
+    isPerSide: true,
+    standards: {
+      male: { combatant: 20, challenger: 35, rival: 50, duelist: 65, elite: 85, gladiator: 105, r1Gladiator: 135 },
+      female: { combatant: 15, challenger: 30, rival: 45, duelist: 60, elite: 75, gladiator: 95, r1Gladiator: 120 },
+    },
+  },
 ];
 
 export const EXERCISE_MAP: Record<string, Exercise> = Object.fromEntries(
@@ -1819,6 +1929,9 @@ const BEGINNER_EXERCISE_IDS = new Set([
   'reverse-wrist-curl',
   'tibialis-raise',
   'calf-raises',
+  'wall-sit-iso',
+  'iso-calf-hold',
+  'iso-split-squat-hold',
   'incline-walk',
   'cardio-bike',
   'elliptical',
@@ -1846,6 +1959,24 @@ export function getExerciseDifficulty(ex: Exercise): TrainingLevel {
   if (ex.isBeginnerVariation || BEGINNER_EXERCISE_IDS.has(ex.id)) return 'beginner';
   if (ADVANCED_EXERCISE_IDS.has(ex.id)) return 'advanced';
   return 'intermediate';
+}
+
+const ISOMETRIC_TENDON_IDS = new Set([
+  'dead-hang',
+  'lock-off-hold',
+  'farmers-carry',
+  'planche-lean',
+  'wall-sit-iso',
+  'iso-calf-hold',
+  'iso-split-squat-hold',
+  'twist-stance',
+  'deep-squat-hold',
+  'copenhagen-plank',
+  'pallof-press',
+]);
+
+export function isIsometricExercise(ex: Exercise): boolean {
+  return ISOMETRIC_TENDON_IDS.has(ex.id);
 }
 
 export function getGifUrl(gifFile: string): string {

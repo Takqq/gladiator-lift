@@ -314,6 +314,23 @@ export const EXERCISE_MUSCLES: Record<string, ExerciseMuscleProfile> = {
     primary: ['quads', 'glutes', 'calves'],
     secondary: ['hamstrings', 'traps-upper-back', 'forearms', 'core'],
   },
+  // Isometric Tendon Armor Pack
+  'wall-sit-iso': {
+    primary: ['quads', 'glutes'],
+    secondary: ['calves', 'core'],
+  },
+  'lock-off-hold': {
+    primary: ['lats', 'biceps', 'forearms'],
+    secondary: ['traps-upper-back', 'core'],
+  },
+  'iso-calf-hold': {
+    primary: ['calves'],
+    secondary: ['glutes', 'quads'],
+  },
+  'iso-split-squat-hold': {
+    primary: ['quads', 'glutes', 'hip-flexors'],
+    secondary: ['adductors', 'hamstrings', 'core'],
+  },
 };
 
 export interface MuscleHeatEntry {

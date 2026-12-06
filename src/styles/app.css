@@ -5384,3 +5384,32 @@ img {
   min-height: 44px;
   padding: 0 16px;
 }
+
+.cat-chip.cat-iso {
+  --cat-color: #38bdf8;
+}
+
+.cat-chip.cat-iso.is-active {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+}
+
+.add-lift-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.add-lift-iso-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  line-height: 1.3;
+}
