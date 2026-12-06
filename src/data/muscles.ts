@@ -236,6 +236,10 @@ export const EXERCISE_MUSCLES: Record<string, ExerciseMuscleProfile> = {
     primary: ['glutes', 'calves', 'quads'],
     secondary: ['hamstrings'],
   },
+  'backward-incline-walk': {
+    primary: ['quads', 'calves', 'glutes'],
+    secondary: ['hamstrings', 'core'],
+  },
   'rowing-machine': {
     primary: ['lats', 'traps-upper-back', 'quads', 'hamstrings'],
     secondary: ['glutes', 'biceps', 'forearms', 'core', 'lower-back'],

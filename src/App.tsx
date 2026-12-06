@@ -325,7 +325,7 @@ export const App: React.FC = () => {
         if (ex && ex.scoringType !== 'completion') {
           for (const s of item.sets) {
             if (s.reps <= 0) continue;
-            const e1rm = computeSetE1RMLbs(ex, s.weight, s.reps, activeProfile.bodyweightLbs);
+            const e1rm = computeSetE1RMLbs(ex, s.weight, s.reps, activeProfile.bodyweightLbs, s.speedMph);
             const cr = computeExerciseCR(ex, e1rm, activeProfile);
             if (cr > achievedCR || (cr === achievedCR && e1rm > bestE1RM)) {
               bestE1RM = e1rm;

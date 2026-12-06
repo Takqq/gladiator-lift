@@ -11,6 +11,7 @@ export type ScoringType =
   | 'reps_only'
   | 'timed_carry'
   | 'timed_hold'
+  | 'treadmill_incline'
   | 'completion';
 export type NavTab = 'workout' | 'arena' | 'library' | 'history';
 
@@ -70,8 +71,9 @@ export interface Exercise {
 
 export interface SetEntry {
   id: string;
-  weight: number; // stored in lbs internally, displayed in profile unit
+  weight: number; // stored in lbs internally (or incline % for treadmill_incline)
   reps: number;
+  speedMph?: number; // treadmill speed in mph for treadmill_incline
   completed: boolean;
   rpe?: number;
 }
@@ -114,6 +116,7 @@ export interface ExerciseBest {
   bestE1RMLbs: number;
   bestWeightLbs: number;
   bestReps: number;
+  bestSpeedMph?: number;
   cr: number;
   dateISO: string;
 }

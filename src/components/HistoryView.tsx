@@ -224,7 +224,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         PR:{' '}
                         <strong>
                           {best
-                            ? formatSetPerformance(ex, best.bestWeightLbs, best.bestReps, profile.unit)
+                            ? formatSetPerformance(ex, best.bestWeightLbs, best.bestReps, profile.unit, best.bestSpeedMph)
                             : latest.bestDisplay}
                         </strong>{' '}
                         · {logsCount} {logsCount === 1 ? 'log' : 'logs'}
@@ -396,7 +396,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                                       <span key={s.id} className="set-chip">
                                         S{idx + 1}:{' '}
                                         {ex
-                                          ? formatSetPerformance(ex, s.weight, s.reps, profile.unit)
+                                          ? formatSetPerformance(ex, s.weight, s.reps, profile.unit, s.speedMph)
                                           : `${s.reps}`}
                                       </span>
                                     ))}

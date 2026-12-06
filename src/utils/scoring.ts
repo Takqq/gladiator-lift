@@ -37,8 +37,14 @@ export function formatSetPerformance(
   exercise: Exercise,
   weightLbs: number,
   reps: number,
-  unit: WeightUnit
+  unit: WeightUnit,
+  speedMph?: number
 ): string {
+  if (exercise.scoringType === 'treadmill_incline') {
+    const inc = Number.isFinite(weightLbs) && (weightLbs > 0 || speedMph !== undefined) ? Math.round(weightLbs) : 10;
+    const spd = speedMph && speedMph > 0 ? Math.round(speedMph * 10) / 10 : 3.0;
+    return `${inc}% @ ${spd} mph · ${reps}m`;
+  }
   if (exercise.scoringType === 'timed_hold') {
     return exercise.durationUnit === 'min' ? `${reps} min` : `${reps}s`;
   }
@@ -59,15 +65,33 @@ export function formatSetPerformance(
   return `${formatWeight(weightLbs, unit)} × ${reps}`;
 }
 
-/** Epley E1RM in lbs (or raw seconds/minutes/reps for holds & reps-only) */
+/** Vertical feet climbed on an incline treadmill: speed(mph) * 5280 * (min/60) * (incline/100) */
+export function computeTreadmillVerticalFeet(
+  inclinePct: number,
+  speedMph: number,
+  minutes: number
+): number {
+  if (minutes <= 0 || speedMph <= 0 || inclinePct <= 0) return 0;
+  return Math.round(speedMph * minutes * inclinePct * 0.88);
+}
+
+/** Epley E1RM in lbs (or raw seconds/minutes/reps/effort for holds, treadmill & reps-only) */
 export function computeSetE1RMLbs(
   exercise: Exercise,
   weightLbs: number,
   reps: number,
-  bodyweightLbs: number
+  bodyweightLbs: number,
+  speedMph?: number
 ): number {
   if (reps <= 0) return 0;
   if (exercise.scoringType === 'completion') return 0;
+  if (exercise.scoringType === 'treadmill_incline') {
+    // Effort Index = minutes * (speed / 3.0) * (1 + incline% / 10)
+    // Legacy logs with weight=0 and undefined speedMph fall back smoothly to 10% @ 3.0 mph
+    const effIncline = speedMph === undefined && weightLbs === 0 ? 10 : Math.max(0, weightLbs);
+    const effSpeed = speedMph && speedMph > 0 ? speedMph : 3.0;
+    return Math.round(reps * (effSpeed / 3.0) * (1 + effIncline / 10) * 10) / 10;
+  }
   if (exercise.scoringType === 'timed_hold') {
     // Score directly in raw seconds (stretches/tendon holds) or raw minutes (cardio)
     return reps;
@@ -108,7 +132,9 @@ export function computeExerciseCR(
   const std = exercise.standards[profile.sexStandard];
 
   const ratio =
-    exercise.scoringType === 'reps_only' || exercise.scoringType === 'timed_hold'
+    exercise.scoringType === 'reps_only' ||
+    exercise.scoringType === 'timed_hold' ||
+    exercise.scoringType === 'treadmill_incline'
       ? metricValue
       : metricValue / Math.max(70, profile.bodyweightLbs);
 
@@ -147,6 +173,14 @@ export function getStandardTargetLabel(
   thresholdVal: number,
   profile: Profile
 ): string {
+  if (exercise.scoringType === 'treadmill_incline') {
+    const isBackward = exercise.id === 'backward-incline-walk';
+    const refSpeed = isBackward ? 2.5 : 3.5;
+    const refIncline = 15;
+    const factorPerMin = (refSpeed / 3.0) * (1 + refIncline / 10);
+    const equivMins = Math.max(1, Math.round(thresholdVal / factorPerMin));
+    return `~${equivMins}m @ ${refIncline}% · ${refSpeed} mph`;
+  }
   if (exercise.scoringType === 'timed_hold') {
     return exercise.durationUnit === 'min'
       ? `${Math.round(thresholdVal)} min`
@@ -193,7 +227,7 @@ export function computeExerciseBests(
 
       for (const set of logged.sets) {
         if (!set.completed || set.reps <= 0) continue;
-        const e1rm = computeSetE1RMLbs(ex, set.weight, set.reps, profile.bodyweightLbs);
+        const e1rm = computeSetE1RMLbs(ex, set.weight, set.reps, profile.bodyweightLbs, set.speedMph);
         const cr = computeExerciseCR(ex, e1rm, profile);
         const existing = bests[ex.id];
         if (!existing || cr > existing.cr || (cr === existing.cr && e1rm > existing.bestE1RMLbs)) {
@@ -202,6 +236,7 @@ export function computeExerciseBests(
             bestE1RMLbs: e1rm,
             bestWeightLbs: set.weight,
             bestReps: set.reps,
+            bestSpeedMph: set.speedMph,
             cr,
             dateISO: session.dateISO,
           };
@@ -303,7 +338,13 @@ export function computeSessionVolumeLbs(
   let vol = 0;
   for (const item of exercises) {
     const ex = EXERCISE_MAP[item.exerciseId];
-    if (!ex || ex.scoringType === 'completion' || ex.scoringType === 'timed_hold') continue;
+    if (
+      !ex ||
+      ex.scoringType === 'completion' ||
+      ex.scoringType === 'timed_hold' ||
+      ex.scoringType === 'treadmill_incline'
+    )
+      continue;
     for (const s of item.sets) {
       if (!s.completed || s.reps <= 0) continue;
       if (ex.scoringType === 'bodyweight_plus') {
@@ -356,17 +397,19 @@ export function getExerciseHistory(
     let bestMetric = 0;
     let bestW = logged.sets[0].weight;
     let bestR = logged.sets[0].reps;
+    let bestSpd = logged.sets[0].speedMph;
     let bestCR = 0;
 
     for (const s of logged.sets) {
       if (s.reps <= 0) continue;
-      const metric = computeSetE1RMLbs(ex, s.weight, s.reps, profile.bodyweightLbs);
+      const metric = computeSetE1RMLbs(ex, s.weight, s.reps, profile.bodyweightLbs, s.speedMph);
       const cr = computeExerciseCR(ex, metric, profile);
       if (cr > bestCR || (cr === bestCR && metric >= bestMetric)) {
         bestCR = cr;
         bestMetric = metric;
         bestW = s.weight;
         bestR = s.reps;
+        bestSpd = s.speedMph;
       }
     }
 
@@ -377,7 +420,7 @@ export function getExerciseHistory(
       bestWeightLbs: bestW,
       bestReps: bestR,
       bestMetric,
-      bestDisplay: formatSetPerformance(ex, bestW, bestR, profile.unit),
+      bestDisplay: formatSetPerformance(ex, bestW, bestR, profile.unit, bestSpd),
       cr: bestCR,
     });
   }
@@ -397,6 +440,10 @@ export function formatImprovementDelta(
   unit: WeightUnit
 ): string | null {
   if (newMetric <= prevMetric) return null;
+  if (exercise.scoringType === 'treadmill_incline') {
+    const pctGain = Math.round(((newMetric - prevMetric) / Math.max(1, prevMetric)) * 100);
+    return pctGain > 0 ? `+${pctGain}% climb output` : 'New PR';
+  }
   if (exercise.scoringType === 'timed_hold') {
     const diff = Math.round(newReps - prevReps);
     if (diff <= 0) return null;
