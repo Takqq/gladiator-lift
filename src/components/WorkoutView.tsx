@@ -1723,20 +1723,40 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 })
                 .map((ex) => {
                   const alreadyIn = draftExercises.some((d) => d.exerciseId === ex.id);
+                  const exBest = bests[ex.id];
+                  const exRank = exBest ? getRankForCR(exBest.cr) : null;
                   return (
                     <button
                       key={ex.id}
                       type="button"
-                      className={`add-lift-option cat-${ex.category} ${alreadyIn ? 'is-added' : ''}`}
+                      className={`add-lift-option cat-${ex.category} ${alreadyIn ? 'is-added' : ''} ${
+                        exBest ? 'is-ranked' : ''
+                      }`}
                       disabled={alreadyIn}
                       onClick={() => addCustomExercise(ex.id)}
                     >
                       <span className="add-lift-name">{ex.shortName}</span>
-                      <span className="add-lift-cat-row">
-                        <span className="cat-pip" aria-hidden="true" />
-                        <span className="add-lift-cat-text">
-                          {alreadyIn ? 'In Session' : CATEGORY_LABELS[ex.category]}
+                      <span className="add-lift-foot">
+                        <span className="add-lift-cat-row">
+                          <span className="cat-pip" aria-hidden="true" />
+                          <span className="add-lift-cat-text">
+                            {alreadyIn ? 'In Session' : CATEGORY_LABELS[ex.category]}
+                          </span>
                         </span>
+                        {exRank && exBest ? (
+                          <span
+                            className="add-lift-rank-badge"
+                            style={{
+                              color: exRank.accentColor,
+                              borderColor: `${exRank.accentColor}55`,
+                            }}
+                            title={`${exRank.name} (${exBest.cr} CR)`}
+                          >
+                            {exRank.shortName}
+                          </span>
+                        ) : (
+                          <span className="add-lift-rank-new">New</span>
+                        )}
                       </span>
                     </button>
                   );

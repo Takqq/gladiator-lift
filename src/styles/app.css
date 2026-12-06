@@ -4602,3 +4602,44 @@ img {
   border-color: var(--cat-cardio);
   color: #fff;
 }
+
+/* Add Lift Bottom-Right Rank Badge */
+.add-lift-option {
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.add-lift-option.is-ranked:not(.is-added) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, var(--bg-elevated) 100%);
+}
+
+.add-lift-foot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.add-lift-rank-badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.add-lift-rank-new {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  opacity: 0.65;
+  white-space: nowrap;
+}
