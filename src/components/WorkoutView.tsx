@@ -16,6 +16,7 @@ import {
   EXERCISES,
   ROUTINE_PRESETS,
   TRAINING_LEVEL_META,
+  getExerciseDifficulty,
   getGifUrl,
   getPresetExerciseIds,
 } from '../data/exercises';
@@ -1749,16 +1750,20 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   if (addLiftFilter !== 'all' && ex.category !== addLiftFilter) return false;
                   const q = addLiftQuery.trim().toLowerCase();
                   if (!q) return true;
+                  const diff = getExerciseDifficulty(ex);
                   return (
                     ex.name.toLowerCase().includes(q) ||
                     ex.shortName.toLowerCase().includes(q) ||
-                    ex.targetMuscles.toLowerCase().includes(q)
+                    ex.targetMuscles.toLowerCase().includes(q) ||
+                    diff.includes(q)
                   );
                 })
                 .map((ex) => {
                   const alreadyIn = draftExercises.some((d) => d.exerciseId === ex.id);
                   const exBest = bests[ex.id];
                   const exRank = exBest ? getRankForCR(exBest.cr) : null;
+                  const diff = getExerciseDifficulty(ex);
+                  const diffShort = diff === 'beginner' ? 'BEG' : diff === 'intermediate' ? 'INT' : 'ADV';
                   return (
                     <button
                       key={ex.id}
@@ -1769,7 +1774,15 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                       disabled={alreadyIn}
                       onClick={() => addCustomExercise(ex.id)}
                     >
-                      <span className="add-lift-name">{ex.shortName}</span>
+                      <span className="add-lift-top">
+                        <span className="add-lift-name">{ex.shortName}</span>
+                        <span
+                          className={`add-lift-diff diff-${diff}`}
+                          title={`${TRAINING_LEVEL_META[diff].label} difficulty`}
+                        >
+                          {diffShort}
+                        </span>
+                      </span>
                       <span className="add-lift-foot">
                         <span className="add-lift-cat-row">
                           <span className="cat-pip" aria-hidden="true" />

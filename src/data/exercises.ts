@@ -1769,6 +1769,59 @@ export function getPresetExerciseIds(
   return ROUTINE_PRESETS[key].levels[level].exerciseIds;
 }
 
+const BEGINNER_EXERCISE_IDS = new Set([
+  'lat-pulldown',
+  'assisted-pull-up',
+  'assisted-dips',
+  'cable-scap-pull',
+  'dead-bug',
+  'lying-knee-tuck',
+  'incline-pushup',
+  'goblet-split-squat',
+  'bench-dips',
+  'patrick-step-down',
+  'pancake-stretch',
+  'figure-4-stretch',
+  'hip-flexor-stretch',
+  'chest-stretch',
+  'lat-stretch',
+  'wrist-circles',
+  'hip-thrust',
+  'hamstring-curl',
+  'face-pulls',
+  'external-rotation',
+  'reverse-wrist-curl',
+  'tibialis-raise',
+  'calf-raises',
+  'incline-walk',
+  'cardio-bike',
+  'elliptical',
+]);
+
+const ADVANCED_EXERCISE_IDS = new Set([
+  'dragon-flag',
+  'dead-hang',
+  'twist-stance',
+  'planche-lean',
+  'weighted-dips',
+  'copenhagen-plank',
+  'reverse-nordic',
+  'elephant-walks',
+  'forearm-floor-stretch',
+  'shoulder-extension-stretch',
+  'curved-treadmill',
+  'battle-ropes',
+  'endless-rope-pull',
+  'sled-push',
+  'sled-pull',
+]);
+
+export function getExerciseDifficulty(ex: Exercise): TrainingLevel {
+  if (ex.isBeginnerVariation || BEGINNER_EXERCISE_IDS.has(ex.id)) return 'beginner';
+  if (ADVANCED_EXERCISE_IDS.has(ex.id)) return 'advanced';
+  return 'intermediate';
+}
+
 export function getGifUrl(gifFile: string): string {
   const base = import.meta.env.BASE_URL || '/';
   return `${base.endsWith('/') ? base : `${base}/`}gifs/${gifFile}`;
