@@ -266,6 +266,10 @@ export const EXERCISE_MUSCLES: Record<string, ExerciseMuscleProfile> = {
     primary: ['triceps', 'front-delts'],
     secondary: ['chest'],
   },
+  'assisted-dips': {
+    primary: ['chest', 'triceps', 'front-delts'],
+    secondary: ['core'],
+  },
   rdl: {
     primary: ['hamstrings', 'glutes', 'lower-back'],
     secondary: ['traps-upper-back', 'forearms', 'core'],
