@@ -1192,13 +1192,20 @@ img {
 }
 
 .add-lift-option.is-added {
-  opacity: 0.45;
+  opacity: 1;
+  cursor: pointer;
+  border-color: rgba(16, 185, 129, 0.72);
+  background: rgba(16, 185, 129, 0.11);
+  box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.25);
+}
+
+.add-lift-option.is-added:disabled {
+  opacity: 0.62;
   cursor: default;
-  border-color: var(--border-subtle);
 }
 
 .add-lift-option.is-added .add-lift-cat-text {
-  color: var(--text-secondary);
+  color: #6ee7b7;
 }
 
 /* =========================================================================
@@ -5066,18 +5073,18 @@ img {
 
 .add-lift-diff-filters {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: 0.9fr 0.95fr 1.2fr 0.95fr;
+  gap: 5px;
 }
 
 .diff-filter-chip {
   min-height: 34px;
-  padding: 5px 4px;
+  padding: 5px 3px;
   border-radius: var(--r-xs);
   border: 1px solid var(--border-subtle);
   background: var(--bg-input);
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   text-align: center;
   white-space: nowrap;
@@ -5105,4 +5112,86 @@ img {
   border-color: #eb7a88;
   background: rgba(235, 122, 136, 0.16);
   color: #ff9ea9;
+}
+
+/* =========================================================================
+   EMPTY-DAY BUILDER PROMPT & MULTI-SELECT ADD LIFT
+   ========================================================================= */
+
+.empty-workout-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 28px 20px 24px;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--border-strong);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.01));
+}
+
+.empty-workout-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-primary);
+  background: rgba(217, 38, 56, 0.16);
+  border: 1px solid rgba(217, 38, 56, 0.45);
+}
+
+.empty-workout-title {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.empty-workout-sub {
+  margin: 0 0 6px;
+  max-width: 300px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.empty-workout-cta {
+  min-height: 50px;
+  font-size: 15px;
+}
+
+.empty-workout-preset-btn {
+  min-height: 40px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.add-lift-done-btn {
+  padding: 7px 14px;
+  min-height: 36px;
+  font-size: 13px;
+  border-radius: var(--r-xs);
+  white-space: nowrap;
+}
+
+.add-lift-done-footer {
+  margin-top: 4px;
+  min-height: 46px;
+  font-size: 14.5px;
+}
+
+.collapsed-card-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.collapsed-card-row .collapsed-card-btn {
+  flex: 1;
+  min-width: 0;
 }

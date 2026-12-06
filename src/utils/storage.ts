@@ -11,6 +11,7 @@ export interface DraftExercise {
 }
 
 export interface PersistedWorkoutDraft {
+  draftVersion?: number;
   profileId: string;
   trainingLevel: TrainingLevel;
   activeBlock: BlockDraftKey;
@@ -68,7 +69,23 @@ export function loadWorkoutDraft(profileId: string): PersistedWorkoutDraft | nul
     ) {
       return null;
     }
+    // Migrate unstarted legacy v1 auto-populated drafts cleanly to a fresh empty day
+    const isLegacyV1 = !parsed.draftVersion || parsed.draftVersion < 2;
+    if (isLegacyV1) {
+      const hasCompletedSets = (['mobility', 'dayA', 'dayB', 'cardio'] as BlockDraftKey[]).some(
+        (key) =>
+          parsed.blocks![key].some((ex) => Array.isArray(ex.sets) && ex.sets.some((s) => s.completed))
+      );
+      const hasActiveClock =
+        (typeof parsed.clockBaseSec === 'number' && parsed.clockBaseSec > 0) ||
+        typeof parsed.clockStartedAtMs === 'number';
+      if (!hasCompletedSets && !hasActiveClock) {
+        return null;
+      }
+    }
+
     return {
+      draftVersion: parsed.draftVersion ?? 2,
       profileId,
       trainingLevel: normalizeTrainingLevel(parsed.trainingLevel, 'advanced'),
       activeBlock:

@@ -203,7 +203,6 @@ function buildBlockDraft(
 
 function createFreshDraft(
   profile: Profile,
-  sessions: WorkoutSession[],
   recommendedDay: 'dayA' | 'dayB'
 ): PersistedWorkoutDraft {
   const order = normalizeBlockOrder(profile.blockOrder);
@@ -212,15 +211,16 @@ function createFreshDraft(
     firstPhase === 'mobility' ? 'mobility' : firstPhase === 'cardio' ? 'cardio' : recommendedDay;
 
   return {
+    draftVersion: 2,
     profileId: profile.id,
     trainingLevel: profile.trainingLevel,
     activeBlock: initialBlock,
     strengthDay: recommendedDay,
     blocks: {
-      mobility: buildBlockDraft('mobility', profile, sessions),
-      dayA: buildBlockDraft('dayA', profile, sessions),
-      dayB: buildBlockDraft('dayB', profile, sessions),
-      cardio: buildBlockDraft('cardio', profile, sessions),
+      mobility: [],
+      dayA: [],
+      dayB: [],
+      cardio: [],
     },
     clockBaseSec: 0,
     clockStartedAtMs: null,
@@ -232,12 +232,11 @@ function createFreshDraft(
 
 function loadOrCreateDraft(
   profile: Profile,
-  sessions: WorkoutSession[],
   recommendedDay: 'dayA' | 'dayB'
 ): PersistedWorkoutDraft {
   const saved = loadWorkoutDraft(profile.id);
   if (saved) return saved;
-  return createFreshDraft(profile, sessions, recommendedDay);
+  return createFreshDraft(profile, recommendedDay);
 }
 
 function countCompletedSets(list: DraftExercise[]): number {
@@ -271,7 +270,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   // Persistent multi-block active workout draft (survives block switches, tab switches, Spotify, refresh)
   const [workoutDraft, setWorkoutDraft] = useState<PersistedWorkoutDraft>(() =>
-    loadOrCreateDraft(profile, sessions, recommendedStrengthDay)
+    loadOrCreateDraft(profile, recommendedStrengthDay)
   );
   const draftRef = useRef<PersistedWorkoutDraft>(workoutDraft);
   draftRef.current = workoutDraft;
@@ -289,6 +288,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   useEffect(() => {
     if (addLiftTrigger > prevAddTriggerRef.current) {
       prevAddTriggerRef.current = addLiftTrigger;
+      const curBlock = draftRef.current.activeBlock;
+      setAddLiftFilter(curBlock === 'mobility' ? 'mobility' : curBlock === 'cardio' ? 'cardio' : 'all');
       setShowAddLift(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -340,42 +341,24 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     if (prevProfileIdRef.current !== profile.id) {
       saveWorkoutDraft(draftRef.current);
       prevProfileIdRef.current = profile.id;
-      const loaded = loadOrCreateDraft(profile, sessions, recommendedStrengthDay);
+      const loaded = loadOrCreateDraft(profile, recommendedStrengthDay);
       setWorkoutDraft(loaded);
       setStatusError('');
       setNowMs(Date.now());
     }
-  }, [profile, sessions, recommendedStrengthDay]);
+  }, [profile, recommendedStrengthDay]);
 
-  // If user switches Beginner <-> Intermediate <-> Advanced, rebuild unchecked exercises across Mobility, Day A & Day B
+  // Keep draft trainingLevel metadata synced without overriding empty or custom-picked exercises
   useEffect(() => {
     if (workoutDraft.profileId !== profile.id) return;
     if (workoutDraft.trainingLevel === profile.trainingLevel) return;
 
-    setWorkoutDraft((prev) => {
-      const rebuildPreservingCompleted = (key: BlockDraftKey): DraftExercise[] => {
-        const existing = prev.blocks[key];
-        const fresh = buildBlockDraft(key, profile, sessions);
-        const completedExisting = existing.filter((d) => d.sets.some((s) => s.completed));
-        if (completedExisting.length === 0) return fresh;
-        // Keep every exercise that already has completed sets, and append non-duplicate fresh exercises
-        const keptIds = new Set(completedExisting.map((d) => d.exerciseId));
-        return [...completedExisting, ...fresh.filter((d) => !keptIds.has(d.exerciseId))];
-      };
-
-      return {
-        ...prev,
-        trainingLevel: profile.trainingLevel,
-        blocks: {
-          ...prev.blocks,
-          mobility: rebuildPreservingCompleted('mobility'),
-          dayA: rebuildPreservingCompleted('dayA'),
-          dayB: rebuildPreservingCompleted('dayB'),
-        },
-        updatedAtMs: Date.now(),
-      };
-    });
-  }, [profile, sessions, workoutDraft.profileId, workoutDraft.trainingLevel]);
+    setWorkoutDraft((prev) => ({
+      ...prev,
+      trainingLevel: profile.trainingLevel,
+      updatedAtMs: Date.now(),
+    }));
+  }, [profile.id, profile.trainingLevel, workoutDraft.profileId, workoutDraft.trainingLevel]);
 
   // Persist active draft immediately on every edit + on app background / Spotify switch
   useEffect(() => {
@@ -931,13 +914,37 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     );
   };
 
-  const addCustomExercise = (exerciseId: string) => {
+  const openAddLiftForCurrentBlock = () => {
+    setAddLiftFilter(
+      routineKey === 'mobility' ? 'mobility' : routineKey === 'cardio' ? 'cardio' : 'all'
+    );
+    setShowAddLift(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const loadSuggestedPreset = () => {
+    const preset = buildBlockDraft(routineKey, profile, sessions);
+    updateCurrentBlockExercises(() => preset);
+    setStatusError('');
+  };
+
+  const toggleCustomExercise = (exerciseId: string) => {
     const ex = EXERCISE_MAP[exerciseId];
     if (!ex) return;
-    if (draftExercises.some((d) => d.exerciseId === exerciseId)) {
-      setShowAddLift(false);
+    const existing = draftExercises.find((d) => d.exerciseId === exerciseId);
+    if (existing) {
+      // Allow easy toggle-off while picking exercises, unless sets are already checked off
+      if (!existing.sets.some((s) => s.completed)) {
+        updateCurrentBlockExercises((prev) => prev.filter((d) => d.exerciseId !== exerciseId));
+      }
       return;
     }
+
+    const profileSessions = sessions.filter((s) => s.profileId === profile.id);
+    const lastLogged = profileSessions
+      .flatMap((s) => s.exercises)
+      .find((le) => le.exerciseId === exerciseId);
+
     const defaultRepNum = parseInt(ex.defaultReps, 10) || 10;
     const initWeight = getStarterWeightForProfile(ex, profile);
     const defaultSpeed =
@@ -950,16 +957,18 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       ...prev,
       {
         exerciseId,
-        sets: Array.from({ length: ex.defaultSets }, () => ({
-          id: makeUid(),
-          weight: initWeight,
-          reps: defaultRepNum,
-          ...(defaultSpeed !== undefined ? { speedMph: defaultSpeed } : {}),
-          completed: false,
-        })),
+        sets: Array.from({ length: ex.defaultSets }, (_, idx) => {
+          const prevSet = lastLogged?.sets[idx] ?? lastLogged?.sets[0];
+          return {
+            id: makeUid(),
+            weight: prevSet ? prevSet.weight : initWeight,
+            reps: prevSet ? prevSet.reps : defaultRepNum,
+            ...(defaultSpeed !== undefined ? { speedMph: prevSet?.speedMph ?? defaultSpeed } : {}),
+            completed: false,
+          };
+        }),
       },
     ]);
-    setShowAddLift(false);
   };
 
   const removeExercise = (exIndex: number) => {
@@ -1132,19 +1141,19 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         : primaryRoutineKey === 'dayB'
           ? 'dayA'
           : recommendedStrengthDay;
-    setWorkoutDraft(createFreshDraft(profile, sessions, nextDay));
+    setWorkoutDraft(createFreshDraft(profile, nextDay));
   };
 
   const handleDiscardDraft = () => {
     if (
       allCompletedSetsCount > 0 &&
-      !window.confirm(`Clear all ${allCompletedSetsCount} unchecked/logged draft sets for ${profile.name}?`)
+      !window.confirm(`Clear all ${allCompletedSetsCount} logged draft sets for ${profile.name}?`)
     ) {
       return;
     }
     clearWorkoutDraft(profile.id);
     setCollapsedIds({});
-    setWorkoutDraft(createFreshDraft(profile, sessions, recommendedStrengthDay));
+    setWorkoutDraft(createFreshDraft(profile, recommendedStrengthDay));
     setStatusError('');
   };
 
@@ -1358,7 +1367,9 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             <span className="clock-next-tag">
               {isClockLive
                 ? `Block ${clockBlockIndex}`
-                : `${draftExercises.filter((d) => d.sets.length > 0 && d.sets.every((s) => s.completed)).length}/${draftExercises.length} lifts`}
+                : draftExercises.length === 0
+                  ? '0 lifts'
+                  : `${draftExercises.filter((d) => d.sets.length > 0 && d.sets.every((s) => s.completed)).length}/${draftExercises.length} lifts`}
             </span>
           </div>
           <div className="clock-actions">
@@ -1630,16 +1641,20 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           {showAddLift && (
           <div className="add-lift-drawer">
             <div className="add-lift-header">
-              <span>Add any exercise to this session</span>
+              <span>
+                {draftExercises.length === 0
+                  ? 'Tap exercises to build today’s workout'
+                  : `Selected (${draftExercises.length}) · tap to add or remove`}
+              </span>
               <button
                 type="button"
-                className="btn-ghost"
+                className={draftExercises.length > 0 ? 'btn-primary add-lift-done-btn' : 'btn-ghost'}
                 onClick={() => {
                   setShowAddLift(false);
                   setAddLiftQuery('');
                 }}
               >
-                Close
+                {draftExercises.length > 0 ? `Done (${draftExercises.length})` : 'Close'}
               </button>
             </div>
 
@@ -1716,7 +1731,9 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   );
                 })
                 .map((ex) => {
-                  const alreadyIn = draftExercises.some((d) => d.exerciseId === ex.id);
+                  const existingDraft = draftExercises.find((d) => d.exerciseId === ex.id);
+                  const alreadyIn = Boolean(existingDraft);
+                  const hasCompleted = Boolean(existingDraft?.sets.some((s) => s.completed));
                   const exBest = bests[ex.id];
                   const exRank = exBest ? getRankForCR(exBest.cr) : null;
                   const diff = getExerciseDifficulty(ex);
@@ -1728,8 +1745,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                       className={`add-lift-option cat-${ex.category} ${alreadyIn ? 'is-added' : ''} ${
                         exBest ? 'is-ranked' : ''
                       }`}
-                      disabled={alreadyIn}
-                      onClick={() => addCustomExercise(ex.id)}
+                      disabled={hasCompleted}
+                      onClick={() => toggleCustomExercise(ex.id)}
                     >
                       <span className="add-lift-top">
                         <span className="add-lift-name">{ex.shortName}</span>
@@ -1744,7 +1761,11 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                         <span className="add-lift-cat-row">
                           <span className="cat-pip" aria-hidden="true" />
                           <span className="add-lift-cat-text">
-                            {alreadyIn ? 'In Session' : CATEGORY_LABELS[ex.category]}
+                            {hasCompleted
+                              ? '✓ Logged'
+                              : alreadyIn
+                                ? '✓ Added'
+                                : CATEGORY_LABELS[ex.category]}
                           </span>
                         </span>
                         {exRank && exBest ? (
@@ -1767,6 +1788,20 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   );
                 })}
             </div>
+
+            {draftExercises.length > 0 && (
+              <button
+                type="button"
+                className="btn-primary btn-full add-lift-done-footer"
+                onClick={() => {
+                  setShowAddLift(false);
+                  setAddLiftQuery('');
+                }}
+              >
+                Start Workout ({draftExercises.length}{' '}
+                {draftExercises.length === 1 ? 'exercise' : 'exercises'})
+              </button>
+            )}
           </div>
         )}
         </section>
@@ -1794,7 +1829,57 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         />
       )}
 
+      {/* Calm Empty-Day Prompt (Default Clean Slate — Build Your Own or Load Suggested Preset) */}
+      {draftExercises.length === 0 && !showAddLift && (
+        <section className="empty-workout-prompt" aria-label="Start your workout">
+          <div className="empty-workout-icon" aria-hidden="true">
+            +
+          </div>
+          <h2 className="empty-workout-title">
+            {activePhase === 'mobility'
+              ? 'Ready to Warm Up?'
+              : activePhase === 'cardio'
+                ? 'Add Your Cardio'
+                : "Build Today's Workout"}
+          </h2>
+          <p className="empty-workout-sub">
+            {activePhase === 'mobility'
+              ? 'Pick the stretches you want for today, or load a guided warmup.'
+              : activePhase === 'cardio'
+                ? 'Pick incline walks, sleds, ropes, or anything you are hitting today.'
+                : 'Pick the exercises you are doing today — start fresh with zero clutter.'}
+          </p>
+          <button
+            type="button"
+            className="btn-primary btn-full empty-workout-cta"
+            onClick={openAddLiftForCurrentBlock}
+          >
+            {activePhase === 'mobility'
+              ? '+ Pick Stretches for Today'
+              : activePhase === 'cardio'
+                ? '+ Pick Cardio for Today'
+                : '+ Pick Exercises for Today'}
+          </button>
+          <button
+            type="button"
+            className="btn-ghost empty-workout-preset-btn"
+            onClick={loadSuggestedPreset}
+          >
+            {activePhase === 'cardio'
+              ? 'Or load suggested Cardio lineup'
+              : `Or load suggested ${TRAINING_LEVEL_META[profile.trainingLevel].label} ${
+                  activePhase === 'mobility'
+                    ? 'Mobility'
+                    : strengthDay === 'dayA'
+                      ? 'Day A'
+                      : 'Day B'
+                } lineup`}
+          </button>
+        </section>
+      )}
+
       {/* Exercise Cards */}
+      {draftExercises.length > 0 && (
       <section className="exercise-list" aria-label="Active workout exercises">
         {draftExercises.map((draft, exIdx) => {
           const ex = EXERCISE_MAP[draft.exerciseId];
@@ -1833,25 +1918,36 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           if (isCollapsed) {
             return (
               <article key={ex.id} className={`exercise-card is-collapsed ${isAllDone ? 'is-all-done' : ''}`}>
-                <button
-                  type="button"
-                  className="collapsed-card-btn"
-                  onClick={() => setCollapsedIds((prev) => ({ ...prev, [ex.id]: false }))}
-                >
-                  <div className="collapsed-card-left">
-                    <span className={`collapsed-check ${isAllDone ? 'is-done' : ''}`} aria-hidden="true">
-                      {isAllDone ? '✓' : '·'}
-                    </span>
-                    <div className="collapsed-copy">
-                      <strong>{ex.shortName}</strong>
-                      <span>
-                        {doneCount}/{draft.sets.length} sets
-                        {sessionBestCR > 0 ? ` · ${sessionBestCR} CR` : ''}
+                <div className="collapsed-card-row">
+                  <button
+                    type="button"
+                    className="collapsed-card-btn"
+                    onClick={() => setCollapsedIds((prev) => ({ ...prev, [ex.id]: false }))}
+                  >
+                    <div className="collapsed-card-left">
+                      <span className={`collapsed-check ${isAllDone ? 'is-done' : ''}`} aria-hidden="true">
+                        {isAllDone ? '✓' : '·'}
                       </span>
+                      <div className="collapsed-copy">
+                        <strong>{ex.shortName}</strong>
+                        <span>
+                          {doneCount}/{draft.sets.length} sets
+                          {sessionBestCR > 0 ? ` · ${sessionBestCR} CR` : ''}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <span className="collapsed-expand-hint">Expand ▾</span>
-                </button>
+                    <span className="collapsed-expand-hint">Expand ▾</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-icon-subtle exercise-remove-btn"
+                    onClick={() => removeExercise(exIdx)}
+                    aria-label={`Remove ${ex.name}`}
+                    title="Remove from session"
+                  >
+                    ✕
+                  </button>
+                </div>
               </article>
             );
           }
@@ -1884,17 +1980,15 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                       </div>
                     </div>
                   </div>
-                  {draftExercises.length > 1 && (
-                    <button
-                      type="button"
-                      className="btn-icon-subtle exercise-remove-btn"
-                      onClick={() => removeExercise(exIdx)}
-                      aria-label={`Remove ${ex.name}`}
-                      title="Remove from session"
-                    >
-                      ✕
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="btn-icon-subtle exercise-remove-btn"
+                    onClick={() => removeExercise(exIdx)}
+                    aria-label={`Remove ${ex.name}`}
+                    title="Remove from session"
+                  >
+                    ✕
+                  </button>
                 </div>
 
                 <div className="exercise-head-actions">
@@ -2464,22 +2558,21 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           );
         })}
       </section>
+      )}
 
       {/* Calm Single Add-Exercise Trigger Below Active List */}
-      {!showAddLift && (
+      {!showAddLift && draftExercises.length > 0 && (
         <button
           type="button"
           className="btn-secondary btn-full add-exercise-inline-btn"
-          onClick={() => {
-            setShowAddLift(true);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
+          onClick={openAddLiftForCurrentBlock}
         >
           + Add an Exercise
         </button>
       )}
 
-      {/* Finish Session (Logs ALL banked blocks in one batch) */}
+      {/* Finish Session (Only shown once exercises exist or sets are banked — keeps empty day calm & clutter-free) */}
+      {(draftExercises.length > 0 || allCompletedSetsCount > 0 || sessionSec > 0) && (
       <section className="finish-panel">
         {bankedBlockSummary.length > 0 && (
           <div className="banked-banner">
@@ -2552,12 +2645,11 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             : 'Lock In Session & Update Arena Rating'}
         </button>
 
-        {(allCompletedSetsCount > 0 || sessionSec > 0) && (
-          <button type="button" className="btn-ghost btn-clear-draft" onClick={handleDiscardDraft}>
-            Clear Active Draft
-          </button>
-        )}
+        <button type="button" className="btn-ghost btn-clear-draft" onClick={handleDiscardDraft}>
+          {allCompletedSetsCount > 0 ? 'Clear Active Draft' : 'Clear All Exercises'}
+        </button>
       </section>
+      )}
     </div>
   );
 };
