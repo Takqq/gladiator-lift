@@ -243,6 +243,13 @@ function countCompletedSets(list: DraftExercise[]): number {
   return list.reduce((acc, ex) => acc + ex.sets.filter((s) => s.completed).length, 0);
 }
 
+function getDefaultFilterForBlock(block: BlockDraftKey): ExerciseCategory | 'all' {
+  if (block === 'mobility') return 'mobility';
+  if (block === 'cardio') return 'cardio';
+  if (block === 'dayA') return 'pull';
+  return 'push';
+}
+
 export const WorkoutView: React.FC<WorkoutViewProps> = ({
   profile,
   bests,
@@ -277,7 +284,9 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [showAddLift, setShowAddLift] = useState<boolean>(false);
-  const [addLiftFilter, setAddLiftFilter] = useState<ExerciseCategory | 'all'>('all');
+  const [addLiftFilter, setAddLiftFilter] = useState<ExerciseCategory | 'all'>(() =>
+    getDefaultFilterForBlock(workoutDraft.activeBlock)
+  );
   const [addLiftDiffFilter, setAddLiftDiffFilter] = useState<TrainingLevel | 'all'>('all');
   const [addLiftQuery, setAddLiftQuery] = useState<string>('');
   const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
@@ -293,8 +302,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   useEffect(() => {
     if (addLiftTrigger > prevAddTriggerRef.current) {
       prevAddTriggerRef.current = addLiftTrigger;
-      const curBlock = draftRef.current.activeBlock;
-      setAddLiftFilter(curBlock === 'mobility' ? 'mobility' : curBlock === 'cardio' ? 'cardio' : 'all');
+      setAddLiftFilter(getDefaultFilterForBlock(draftRef.current.activeBlock));
+      setAddLiftQuery('');
       setShowAddLift(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -376,6 +385,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       prevProfileIdRef.current = profile.id;
       const loaded = loadOrCreateDraft(profile, recommendedStrengthDay);
       setWorkoutDraft(loaded);
+      setAddLiftFilter(getDefaultFilterForBlock(loaded.activeBlock));
+      setAddLiftQuery('');
       setStatusError('');
       setNowMs(Date.now());
     }
@@ -948,9 +959,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   };
 
   const openAddLiftForCurrentBlock = () => {
-    setAddLiftFilter(
-      routineKey === 'mobility' ? 'mobility' : routineKey === 'cardio' ? 'cardio' : 'all'
-    );
+    setAddLiftFilter(getDefaultFilterForBlock(routineKey));
+    setAddLiftQuery('');
     setShowAddLift(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -1269,6 +1279,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       strengthDay: next === 'dayA' || next === 'dayB' ? next : prev.strengthDay,
       updatedAtMs: Date.now(),
     }));
+    setAddLiftFilter(getDefaultFilterForBlock(next));
+    setAddLiftQuery('');
   };
 
   const selectStrengthDay = (day: 'dayA' | 'dayB') => {
