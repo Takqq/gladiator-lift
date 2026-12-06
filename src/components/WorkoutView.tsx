@@ -448,7 +448,12 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     };
   }, [activeSetTimer, nowMs]);
 
-  const startTimedSet = (exIdx: number, ex: Exercise, timed: TimedConfig) => {
+  const startTimedSet = (
+    exIdx: number,
+    ex: Exercise,
+    timed: TimedConfig,
+    modeOverride?: 'countdown' | 'stopwatch'
+  ) => {
     unlockAudio();
     const blockList = workoutDraft.blocks[workoutDraft.activeBlock];
     const draft = blockList[exIdx];
@@ -460,6 +465,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     const targetVal = draft.sets[setIdx]?.reps || (timed.unit === 'min' ? 15 : 30);
     const targetSec = timed.unit === 'min' ? targetVal * 60 : targetVal;
     const now = Date.now();
+    const chosenMode = modeOverride ?? timed.defaultMode;
 
     lastCueKeyRef.current = '';
     setNowMs(now);
@@ -478,7 +484,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       setIndex: setIdx,
       exerciseId: ex.id,
       exerciseName: ex.shortName,
-      mode: timed.defaultMode,
+      mode: chosenMode,
       unit: timed.unit,
       targetSec,
       prepSec: timed.prepSec,
@@ -1440,7 +1446,9 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 {setTimerState.inPrep
                   ? 'GET READY'
                   : activeSetTimer.mode === 'stopwatch'
-                    ? 'CARRY'
+                    ? activeSetTimer.exerciseId === 'farmers-carry'
+                      ? 'CARRY'
+                      : 'STOPWATCH'
                     : 'HOLD'}
               </span>
               <strong className="set-timer-name">
@@ -1906,7 +1914,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 </div>
               )}
 
-              {/* Hands-Free 1-Tap Set Timer Bar (ONLY on timed stretches, carries & cardio) */}
+              {/* Hands-Free 1-Tap Set Timer Bar: Direct Countdown OR Max-Effort Stopwatch */}
               {(() => {
                 const timed = getTimedConfig(ex);
                 if (!timed) return null;
@@ -1914,25 +1922,42 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 const nextSetIdx = firstOpen >= 0 ? firstOpen : 0;
                 const targetVal = draft.sets[nextSetIdx]?.reps || (timed.unit === 'min' ? 15 : 30);
                 const isRunningThis = activeSetTimer?.exerciseId === ex.id;
+                const isRunningCountdown = isRunningThis && activeSetTimer?.mode === 'countdown';
+                const isRunningStopwatch = isRunningThis && activeSetTimer?.mode === 'stopwatch';
+                const countdownLabel =
+                  timed.unit === 'min'
+                    ? `${targetVal}m Countdown`
+                    : `Set ${nextSetIdx + 1} · ${targetVal}s`;
+
                 return (
-                  <button
-                    type="button"
-                    className={`btn-timed-launch ${isRunningThis ? 'is-active' : ''}`}
-                    onClick={() => startTimedSet(exIdx, ex, timed)}
-                  >
-                    <span className="timed-launch-icon" aria-hidden="true">
-                      ▶
-                    </span>
-                    <span>
-                      {isRunningThis
-                        ? `Restart Set ${nextSetIdx + 1} Timer`
-                        : timed.defaultMode === 'stopwatch'
-                          ? `Start Set ${nextSetIdx + 1} Carry Timer (${targetVal}s+ · 3s prep)`
-                          : timed.unit === 'min'
-                            ? `Start ${targetVal}-Min Timer`
-                            : `Start Set ${nextSetIdx + 1} Hold (${targetVal}s · 3s prep)`}
-                    </span>
-                  </button>
+                  <div className="timed-launch-row">
+                    <button
+                      type="button"
+                      className={`btn-timed-launch ${isRunningCountdown ? 'is-active' : ''}`}
+                      onClick={() => startTimedSet(exIdx, ex, timed, 'countdown')}
+                    >
+                      <span className="timed-launch-icon" aria-hidden="true">
+                        ▶
+                      </span>
+                      <span>
+                        {isRunningCountdown ? 'Restart Countdown' : countdownLabel}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn-timed-launch btn-timed-stopwatch ${
+                        isRunningStopwatch ? 'is-active' : ''
+                      }`}
+                      onClick={() => startTimedSet(exIdx, ex, timed, 'stopwatch')}
+                    >
+                      <span className="timed-launch-icon" aria-hidden="true">
+                        ⏱
+                      </span>
+                      <span>
+                        {isRunningStopwatch ? 'Restart Stopwatch' : 'Stopwatch (Max)'}
+                      </span>
+                    </button>
+                  </div>
                 );
               })()}
 
@@ -1949,9 +1974,14 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                         ? `+Weight (${profile.unit})`
                         : ex.scoringType === 'reps_only'
                           ? `+Load (${profile.unit})`
-                          : ex.scoringType === 'timed_carry'
+                          : ex.scoringType === 'timed_carry' ||
+                              ex.id === 'single-arm-db-row' ||
+                              ex.id === 'forearm-armor' ||
+                              ex.id === 'reverse-wrist-curl'
                             ? `Per Hand (${profile.unit})`
-                            : `Weight (${profile.unit})`}
+                            : ex.id === 'incline-db-bench' || ex.id === 'bulgarian-split-squat'
+                              ? `Total · 2 DBs (${profile.unit})`
+                              : `Weight (${profile.unit})`}
                     </span>
                   )}
                   <span>

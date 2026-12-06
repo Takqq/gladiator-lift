@@ -4570,3 +4570,35 @@ img {
   color: var(--crimson-bright);
   font-weight: 700;
 }
+
+/* Dual Countdown + Max-Effort Stopwatch Start Row */
+.timed-launch-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.timed-launch-row .btn-timed-launch {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  justify-content: center;
+}
+
+.btn-timed-stopwatch {
+  background: rgba(110, 181, 186, 0.1);
+  border-color: rgba(110, 181, 186, 0.42);
+  color: #a9e5e9;
+}
+
+.btn-timed-stopwatch:hover {
+  background: rgba(110, 181, 186, 0.18);
+  border-color: var(--cat-cardio);
+}
+
+.btn-timed-stopwatch.is-active {
+  background: rgba(110, 181, 186, 0.24);
+  border-color: var(--cat-cardio);
+  color: #fff;
+}
