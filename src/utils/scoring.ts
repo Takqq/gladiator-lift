@@ -122,7 +122,10 @@ export function computeSetE1RMLbs(
   return effectiveLoad * (1 + cappedReps / 30);
 }
 
-/** Map a metric (BW ratio, hold duration, or rep score) to WoW PvP Current Rating (0 - 3000 CR) */
+export const COMBATANT_FLOOR_SCALE = 0.78;
+export const CHALLENGER_FLOOR_SCALE = 0.92;
+
+/** Map a metric (BW ratio, hold duration, or rep score) to Division Current Rating (0 - 3000 CR) */
 export function computeExerciseCR(
   exercise: Exercise,
   metricValue: number,
@@ -138,11 +141,14 @@ export function computeExerciseCR(
       ? metricValue
       : metricValue / Math.max(70, profile.bodyweightLbs);
 
+  const combatantFloor = std.combatant * COMBATANT_FLOOR_SCALE;
+  const challengerFloor = std.challenger * CHALLENGER_FLOOR_SCALE;
+
   const anchors: Array<[number, number]> = [
     [0, 0],
-    [std.combatant * 0.45, 550],
-    [std.combatant, 1000],
-    [std.challenger, 1400],
+    [combatantFloor * 0.45, 700],
+    [combatantFloor, 1000],
+    [challengerFloor, 1400],
     [std.rival, 1800],
     [std.duelist, 2100],
     [std.elite, 2300],
@@ -306,9 +312,9 @@ export function computeArenaSummary(
   const activeBrackets = categories.filter((c) => c.loggedCount > 0);
   let overallCR = 0;
   if (activeBrackets.length > 0) {
-    // Average across logged brackets; gently rewards training multiple brackets (up to full 5-bracket multiplier)
+    // Average across logged brackets with a gentle multi-pillar bonus (0.94 -> 1.00 across 5 pillars)
     const avg = activeBrackets.reduce((sum, c) => sum + c.cr, 0) / activeBrackets.length;
-    const breadthFactor = 0.82 + 0.18 * (Math.min(activeBrackets.length, 5) / 5);
+    const breadthFactor = 0.94 + 0.06 * (Math.min(activeBrackets.length, 5) / 5);
     overallCR = Math.round(avg * breadthFactor);
   }
 

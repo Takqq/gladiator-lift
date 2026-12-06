@@ -3,6 +3,8 @@ import { Exercise, ExerciseBest, Profile, WorkoutSession } from '../types';
 import { getExerciseVideoUrl, getGifUrl } from '../data/exercises';
 import { WOW_RANK_TIERS, getRankForCR } from '../data/ranks';
 import {
+  CHALLENGER_FLOOR_SCALE,
+  COMBATANT_FLOOR_SCALE,
   formatImprovementDelta,
   formatSetPerformance,
   getExerciseHistory,
@@ -68,8 +70,8 @@ export const FormGifModal: React.FC<FormGifModalProps> = ({
 
   const milestoneRows = std
     ? [
-        { tier: WOW_RANK_TIERS[1], val: std.combatant },
-        { tier: WOW_RANK_TIERS[3], val: std.challenger },
+        { tier: WOW_RANK_TIERS[1], val: std.combatant * COMBATANT_FLOOR_SCALE },
+        { tier: WOW_RANK_TIERS[3], val: std.challenger * CHALLENGER_FLOOR_SCALE },
         { tier: WOW_RANK_TIERS[5], val: std.rival },
         { tier: WOW_RANK_TIERS[7], val: std.duelist },
         { tier: WOW_RANK_TIERS[8], val: std.elite },
