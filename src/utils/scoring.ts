@@ -46,10 +46,15 @@ export function formatSetPerformance(
     return weightLbs > 0 ? `${reps} reps (+${formatWeight(weightLbs, unit)})` : `${reps} reps`;
   }
   if (exercise.scoringType === 'timed_carry') {
-    return `${formatWeight(weightLbs, unit)}/hand × ${reps}s`;
+    return exercise.isPerSide
+      ? `${formatWeight(weightLbs, unit)}/hand × ${reps}s`
+      : `${formatWeight(weightLbs, unit)} × ${reps}s`;
   }
   if (exercise.scoringType === 'bodyweight_plus') {
     return weightLbs > 0 ? `BW + ${formatWeight(weightLbs, unit)} × ${reps}` : `BW × ${reps}`;
+  }
+  if (exercise.scoringType === 'bodyweight_minus') {
+    return weightLbs > 0 ? `BW − ${formatWeight(weightLbs, unit)} × ${reps}` : `BW × ${reps}`;
   }
   return `${formatWeight(weightLbs, unit)} × ${reps}`;
 }
@@ -80,7 +85,11 @@ export function computeSetE1RMLbs(
   }
 
   const effectiveLoad =
-    exercise.scoringType === 'bodyweight_plus' ? bodyweightLbs + weightLbs : weightLbs;
+    exercise.scoringType === 'bodyweight_plus'
+      ? bodyweightLbs + weightLbs
+      : exercise.scoringType === 'bodyweight_minus'
+        ? Math.max(20, bodyweightLbs - weightLbs)
+        : weightLbs;
 
   if (effectiveLoad <= 0) return 0;
   if (reps === 1) return effectiveLoad;
@@ -148,7 +157,9 @@ export function getStandardTargetLabel(
   }
   const totalLbs = thresholdVal * profile.bodyweightLbs;
   if (exercise.scoringType === 'timed_carry') {
-    return `${formatWeight(totalLbs, profile.unit)}/hand (30s)`;
+    return exercise.isPerSide
+      ? `${formatWeight(totalLbs, profile.unit)}/hand (30s)`
+      : `${formatWeight(totalLbs, profile.unit)} load (30s)`;
   }
   if (exercise.scoringType === 'bodyweight_plus') {
     const addedLbs = totalLbs - profile.bodyweightLbs;
@@ -156,6 +167,13 @@ export function getStandardTargetLabel(
       return `BW (${Math.max(1, Math.round((totalLbs / profile.bodyweightLbs) * 1))}x1)`;
     }
     return `BW + ${formatWeight(addedLbs, profile.unit)}`;
+  }
+  if (exercise.scoringType === 'bodyweight_minus') {
+    const assistLbs = profile.bodyweightLbs - totalLbs;
+    if (assistLbs <= 1) {
+      return `BW E1RM (0 assist)`;
+    }
+    return `BW − ${formatWeight(assistLbs, profile.unit)} E1RM`;
   }
   return `${formatWeight(totalLbs, profile.unit)} E1RM`;
 }
@@ -290,9 +308,12 @@ export function computeSessionVolumeLbs(
       if (!s.completed || s.reps <= 0) continue;
       if (ex.scoringType === 'bodyweight_plus') {
         vol += (bodyweightLbs + s.weight) * s.reps;
+      } else if (ex.scoringType === 'bodyweight_minus') {
+        vol += Math.max(20, bodyweightLbs - s.weight) * s.reps;
       } else if (ex.scoringType === 'timed_carry') {
-        // Count both hands across 10-second carry blocks so tonnage stays realistic
-        vol += s.weight * 2 * Math.max(1, Math.round(s.reps / 5));
+        // Count both hands for per-hand carries, or total sled load for sleds
+        const handMult = ex.isPerSide ? 2 : 1;
+        vol += s.weight * handMult * Math.max(1, Math.round(s.reps / 5));
       } else if (ex.scoringType === 'weighted') {
         vol += s.weight * s.reps * (ex.isPerSide ? 2 : 1);
       } else {
@@ -388,8 +409,15 @@ export function formatImprovementDelta(
   if (exercise.scoringType === 'timed_carry') {
     const wDiff = lbsToDisplay(newWeightLbs, unit) - lbsToDisplay(prevWeightLbs, unit);
     const tDiff = Math.round(newReps - prevReps);
-    if (wDiff > 0) return `+${wDiff} ${unit}/hand`;
+    if (wDiff > 0) return exercise.isPerSide ? `+${wDiff} ${unit}/hand` : `+${wDiff} ${unit}`;
     if (tDiff > 0) return `+${tDiff}s`;
+    return 'New PR';
+  }
+  if (exercise.scoringType === 'bodyweight_minus') {
+    const assistDrop = lbsToDisplay(prevWeightLbs, unit) - lbsToDisplay(newWeightLbs, unit);
+    const rDiff = Math.round(newReps - prevReps);
+    if (assistDrop > 0) return `−${assistDrop} ${unit} assist`;
+    if (rDiff > 0) return `+${rDiff} reps`;
     return 'New PR';
   }
   const wDiff = lbsToDisplay(newWeightLbs, unit) - lbsToDisplay(prevWeightLbs, unit);

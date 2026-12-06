@@ -7,6 +7,7 @@ export type RoutineKey = 'dayA' | 'dayB' | 'mobility' | 'cardio' | 'custom';
 export type ScoringType =
   | 'weighted'
   | 'bodyweight_plus'
+  | 'bodyweight_minus'
   | 'reps_only'
   | 'timed_carry'
   | 'timed_hold'

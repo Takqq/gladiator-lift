@@ -140,6 +140,10 @@ export const EXERCISE_MUSCLES: Record<string, ExerciseMuscleProfile> = {
     primary: ['lats', 'traps-upper-back'],
     secondary: ['biceps', 'forearms', 'rear-delts'],
   },
+  'assisted-pull-up': {
+    primary: ['lats', 'traps-upper-back', 'biceps'],
+    secondary: ['forearms', 'rear-delts', 'core'],
+  },
   'single-arm-db-row': {
     primary: ['lats', 'traps-upper-back', 'rear-delts'],
     secondary: ['biceps', 'forearms', 'core', 'lower-back'],
@@ -281,6 +285,14 @@ export const EXERCISE_MUSCLES: Record<string, ExerciseMuscleProfile> = {
   'pallof-press': {
     primary: ['core'],
     secondary: ['front-delts', 'glutes', 'lower-back'],
+  },
+  'sled-push': {
+    primary: ['quads', 'glutes', 'calves'],
+    secondary: ['core', 'chest', 'front-delts', 'hamstrings'],
+  },
+  'sled-pull': {
+    primary: ['quads', 'glutes', 'calves'],
+    secondary: ['hamstrings', 'traps-upper-back', 'forearms', 'core'],
   },
 };
 

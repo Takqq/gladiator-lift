@@ -146,12 +146,15 @@ function formatClock(sec: number): string {
 }
 
 function getStarterWeightForProfile(ex: Exercise, profile: Profile): number {
-  if (ex.scoringType !== 'weighted' && ex.scoringType !== 'timed_carry') return 0;
   const isFemale = profile.sexStandard === 'female';
+  if (ex.scoringType === 'bodyweight_minus') return isFemale ? 75 : 60;
+  if (ex.scoringType !== 'weighted' && ex.scoringType !== 'timed_carry') return 0;
   if (ex.id === 'forearm-armor') return isFemale ? 4 : 6;
   if (ex.id === 'reverse-wrist-curl') return isFemale ? 4 : 8;
   if (ex.id === 'face-pulls') return isFemale ? 20 : 30;
   if (ex.id === 'farmers-carry') return isFemale ? 25 : 50;
+  if (ex.id === 'sled-push') return isFemale ? 45 : 90;
+  if (ex.id === 'sled-pull') return isFemale ? 45 : 70;
   if (ex.id === 'lat-pulldown') return isFemale ? 50 : 85;
   if (ex.id === 'cable-scap-pull') return isFemale ? 35 : 55;
   if (ex.id === 'goblet-split-squat') return isFemale ? 15 : 30;
@@ -1448,7 +1451,10 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   : activeSetTimer.mode === 'stopwatch'
                     ? activeSetTimer.exerciseId === 'farmers-carry'
                       ? 'CARRY'
-                      : 'STOPWATCH'
+                      : activeSetTimer.exerciseId === 'sled-push' ||
+                          activeSetTimer.exerciseId === 'sled-pull'
+                        ? 'SLED'
+                        : 'STOPWATCH'
                     : 'HOLD'}
               </span>
               <strong className="set-timer-name">
@@ -1972,16 +1978,21 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                     <span>
                       {ex.scoringType === 'bodyweight_plus'
                         ? `+Weight (${profile.unit})`
-                        : ex.scoringType === 'reps_only'
-                          ? `+Load (${profile.unit})`
-                          : ex.scoringType === 'timed_carry' ||
-                              ex.id === 'single-arm-db-row' ||
-                              ex.id === 'forearm-armor' ||
-                              ex.id === 'reverse-wrist-curl'
-                            ? `Per Hand (${profile.unit})`
-                            : ex.id === 'incline-db-bench' || ex.id === 'bulgarian-split-squat'
-                              ? `Total · 2 DBs (${profile.unit})`
-                              : `Weight (${profile.unit})`}
+                        : ex.scoringType === 'bodyweight_minus'
+                          ? `Assist − (${profile.unit})`
+                          : ex.scoringType === 'reps_only'
+                            ? `+Load (${profile.unit})`
+                            : ex.scoringType === 'timed_carry'
+                              ? ex.isPerSide
+                                ? `Per Hand (${profile.unit})`
+                                : `Sled Load (${profile.unit})`
+                              : ex.id === 'single-arm-db-row' ||
+                                  ex.id === 'forearm-armor' ||
+                                  ex.id === 'reverse-wrist-curl'
+                                ? `Per Hand (${profile.unit})`
+                                : ex.id === 'incline-db-bench' || ex.id === 'bulgarian-split-squat'
+                                  ? `Total · 2 DBs (${profile.unit})`
+                                  : `Weight (${profile.unit})`}
                     </span>
                   )}
                   <span>
