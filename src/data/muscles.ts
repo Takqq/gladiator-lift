@@ -256,6 +256,10 @@ export const EXERCISE_MUSCLES: Record<string, ExerciseMuscleProfile> = {
     primary: ['hamstrings', 'glutes', 'calves'],
     secondary: ['quads', 'core'],
   },
+  'battle-ropes': {
+    primary: ['front-delts', 'forearms', 'core'],
+    secondary: ['lats', 'traps-upper-back', 'biceps', 'quads'],
+  },
 
   // Bonus Swappable Gym Lifts
   'weighted-dips': {

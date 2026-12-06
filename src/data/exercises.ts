@@ -1264,6 +1264,32 @@ export const EXERCISES: Exercise[] = [
     durationUnit: 'min',
     standards: { male: CARDIO_MIN_STD, female: CARDIO_MIN_STD },
   },
+  {
+    id: 'battle-ropes',
+    name: 'Battle Ropes (Alternating Waves / Slams)',
+    shortName: 'Battle Ropes',
+    category: 'cardio',
+    routineGroup: 'cardio',
+    gifFile: 'battle-ropes.gif',
+    videoUrl: 'https://www.youtube.com/watch?v=ZujykKeVZpM',
+    defaultSets: 4,
+    defaultReps: '30s',
+    restSec: 45,
+    tempo: '30-45s violent continuous waves',
+    targetMuscles: 'Shoulders, Forearms, Core, Upper Back, Anaerobic Engine',
+    climbingTransfer: 'Torches grip endurance, shoulder stamina, and explosive anaerobic work capacity.',
+    cues: [
+      'Drop into an athletic quarter-squat with chest tall, hips back, and core locked tight.',
+      'Drive fast, alternating waves all the way to the anchor point — avoid shrugging shoulders toward your ears.',
+      'Use the 1-tap 30s Countdown or Stopwatch (Max) to push continuous wave intervals to failure.',
+    ],
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
+    standards: {
+      male: { combatant: 20, challenger: 35, rival: 50, duelist: 65, elite: 80, gladiator: 95, r1Gladiator: 120 },
+      female: { combatant: 15, challenger: 28, rival: 42, duelist: 55, elite: 70, gladiator: 85, r1Gladiator: 105 },
+    },
+  },
 
   // =========================================================================
   // BONUS SWAPPABLE GYM LIFTS (FOR CUSTOM SESSIONS / DAY B SWAPS)
@@ -1695,16 +1721,16 @@ export const ROUTINE_PRESETS = {
     targetMinutes: 15,
     levels: {
       beginner: {
-        description: 'Pick any 15-min finisher: Incline Treadmill, Backward Incline, Concept2 Rower, Cardio Bike, Elliptical, or Curved Treadmill.',
-        exerciseIds: ['incline-walk', 'backward-incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill'],
+        description: 'Pick any finisher: Incline Treadmill, Backward Incline, Concept2 Rower, Cardio Bike, Elliptical, Curved Treadmill, or Battle Ropes.',
+        exerciseIds: ['incline-walk', 'backward-incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill', 'battle-ropes'],
       },
       intermediate: {
-        description: 'Pick any 15-min finisher: Incline Treadmill, Backward Incline, Concept2 Rower, Cardio Bike, Elliptical, or Curved Treadmill.',
-        exerciseIds: ['incline-walk', 'backward-incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill'],
+        description: 'Pick any finisher: Incline Treadmill, Backward Incline, Concept2 Rower, Cardio Bike, Elliptical, Curved Treadmill, or Battle Ropes.',
+        exerciseIds: ['incline-walk', 'backward-incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill', 'battle-ropes'],
       },
       advanced: {
-        description: 'Pick any 15-min finisher: Incline Treadmill, Backward Incline, Concept2 Rower, Cardio Bike, Elliptical, or Curved Treadmill.',
-        exerciseIds: ['incline-walk', 'backward-incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill'],
+        description: 'Pick any finisher: Incline Treadmill, Backward Incline, Concept2 Rower, Cardio Bike, Elliptical, Curved Treadmill, or Battle Ropes.',
+        exerciseIds: ['incline-walk', 'backward-incline-walk', 'rowing-machine', 'cardio-bike', 'elliptical', 'curved-treadmill', 'battle-ropes'],
       },
     },
   },
