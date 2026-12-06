@@ -94,6 +94,10 @@ export const EXERCISE_MUSCLES: Record<string, ExerciseMuscleProfile> = {
     primary: ['hip-flexors', 'adductors', 'traps-upper-back'],
     secondary: ['hamstrings', 'glutes', 'calves', 'chest'],
   },
+  'seated-hip-flips': {
+    primary: ['glutes', 'hip-flexors', 'adductors'],
+    secondary: ['quads', 'core'],
+  },
   'atg-split-squat': {
     primary: ['quads', 'hip-flexors', 'glutes'],
     secondary: ['calves', 'adductors', 'hamstrings'],
