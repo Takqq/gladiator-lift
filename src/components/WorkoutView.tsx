@@ -118,6 +118,7 @@ const CATEGORY_ORDER: ExerciseCategory[] = [
   'legs',
   'core',
   'forearm',
+  'tendons',
   'mobility',
   'cardio',
 ];
@@ -128,6 +129,7 @@ const CATEGORY_LABELS: Record<ExerciseCategory, string> = {
   legs: 'Legs',
   core: 'Core',
   forearm: 'Forearm',
+  tendons: 'Tendons',
   mobility: 'Mobility',
   cardio: 'Cardio',
 };
@@ -289,7 +291,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     getDefaultFiltersForBlock(workoutDraft.activeBlock)
   );
   const [addLiftDiffFilters, setAddLiftDiffFilters] = useState<TrainingLevel[]>([]);
-  const [addLiftIsoOnly, setAddLiftIsoOnly] = useState<boolean>(false);
   const [addLiftQuery, setAddLiftQuery] = useState<string>('');
   const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
   const previewHoldTimerRef = useRef<number | null>(null);
@@ -1296,7 +1297,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       updatedAtMs: Date.now(),
     }));
     setAddLiftFilters(getDefaultFiltersForBlock(next));
-    if (next === 'cardio') setAddLiftIsoOnly(false);
     setAddLiftQuery('');
   };
 
@@ -1787,12 +1787,9 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             <div className="add-lift-filters" role="group" aria-label="Filter lifts by category (multi-select)">
               <button
                 type="button"
-                aria-pressed={addLiftFilters.length === 0 && !addLiftIsoOnly}
-                className={`cat-chip ${addLiftFilters.length === 0 && !addLiftIsoOnly ? 'is-active' : ''}`}
-                onClick={() => {
-                  setAddLiftFilters([]);
-                  setAddLiftIsoOnly(false);
-                }}
+                aria-pressed={addLiftFilters.length === 0}
+                className={`cat-chip ${addLiftFilters.length === 0 ? 'is-active' : ''}`}
+                onClick={() => setAddLiftFilters([])}
               >
                 All ({EXERCISES.length})
               </button>
@@ -1811,21 +1808,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   </button>
                 );
               })}
-              <button
-                type="button"
-                aria-pressed={addLiftIsoOnly}
-                className={`cat-chip cat-iso ${addLiftIsoOnly ? 'is-active' : ''}`}
-                onClick={() => {
-                  const next = !addLiftIsoOnly;
-                  setAddLiftIsoOnly(next);
-                  if (next && addLiftFilters.length === 1 && addLiftFilters[0] === 'cardio') {
-                    setAddLiftFilters([]);
-                  }
-                }}
-              >
-                <span className="cat-pip" aria-hidden="true" />
-                <span>Iso / Tendon</span>
-              </button>
             </div>
 
             <div className="add-lift-diff-filters" role="group" aria-label="Filter lifts by difficulty (multi-select)">
@@ -1866,9 +1848,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                     return false;
                   }
                   const isIso = isIsometricExercise(ex);
-                  if (addLiftIsoOnly && !isIso) {
-                    return false;
-                  }
                   const diff = getExerciseDifficulty(ex);
                   if (addLiftDiffFilters.length > 0 && !addLiftDiffFilters.includes(diff)) {
                     return false;

@@ -1145,6 +1145,7 @@ img {
 .cat-legs { --cat-color: var(--cat-legs); }
 .cat-core { --cat-color: var(--cat-core); }
 .cat-forearm { --cat-color: var(--cat-forearm); }
+.cat-tendons { --cat-color: var(--cat-tendons); }
 .cat-mobility { --cat-color: var(--cat-mobility); }
 .cat-cardio { --cat-color: var(--cat-cardio); }
 

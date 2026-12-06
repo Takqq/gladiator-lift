@@ -10,10 +10,11 @@ interface LibraryViewProps {
   onZoomGif: (exercise: Exercise) => void;
 }
 
-type GroupFilter = 'all' | 'dayA' | 'dayB' | 'beginner' | 'mobility' | 'cardio' | 'bonus';
+type GroupFilter = 'all' | 'tendons' | 'dayA' | 'dayB' | 'beginner' | 'mobility' | 'cardio' | 'bonus';
 
 const FILTER_OPTIONS: Array<{ key: GroupFilter; label: string }> = [
   { key: 'all', label: `All (${EXERCISES.length})` },
+  { key: 'tendons', label: 'Tendons' },
   { key: 'beginner', label: 'Beginner' },
   { key: 'dayA', label: 'Day A' },
   { key: 'dayB', label: 'Day B' },
@@ -33,7 +34,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return EXERCISES.filter((ex) => {
-      if (filter !== 'all' && ex.routineGroup !== filter) return false;
+      if (filter === 'tendons') {
+        if (ex.category !== 'tendons') return false;
+      } else if (filter !== 'all' && ex.routineGroup !== filter) {
+        return false;
+      }
       if (!q) return true;
       return (
         ex.name.toLowerCase().includes(q) ||

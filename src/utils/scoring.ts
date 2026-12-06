@@ -260,9 +260,10 @@ const RANKED_CATEGORIES: Array<{
 }> = [
   { category: 'pull', label: 'Pull Power' },
   { category: 'push', label: 'Push Armor' },
-  { category: 'legs', label: 'Legs & Tendons' },
+  { category: 'legs', label: 'Legs Strength' },
   { category: 'core', label: 'Core Tension' },
   { category: 'forearm', label: 'Forearm & Grip' },
+  { category: 'tendons', label: 'Tendon Armor' },
   { category: 'mobility', label: 'Mobility & Stretch' },
   { category: 'cardio', label: 'Cardio Engine' },
 ];
