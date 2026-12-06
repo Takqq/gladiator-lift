@@ -1786,7 +1786,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                             }}
                             title={`${exRank.name} (${exBest.cr} CR)`}
                           >
-                            {exRank.shortName}
+                            <RankCrest rank={exRank} size={16} />
+                            <span>{exBest.cr}</span>
                           </span>
                         ) : (
                           <span className="add-lift-rank-new">New</span>
