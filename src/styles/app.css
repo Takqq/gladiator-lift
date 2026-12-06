@@ -5195,3 +5195,192 @@ img {
   flex: 1;
   min-width: 0;
 }
+
+/* =========================================================================
+   PRESS-AND-HOLD WORKOUT THUMBNAIL PREVIEW IN + ADD LIFT
+   ========================================================================= */
+
+.add-lift-header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.add-lift-hold-hint {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.add-lift-option {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.add-lift-option.is-logged {
+  opacity: 0.65;
+}
+
+.add-lift-preview-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(6, 7, 10, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: previewFadeIn 140ms ease-out;
+}
+
+@keyframes previewFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.add-lift-preview-card {
+  width: 100%;
+  max-width: 344px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  overflow: hidden;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
+  animation: previewPopIn 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes previewPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.add-lift-preview-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: #0d0f13;
+  overflow: hidden;
+}
+
+.add-lift-preview-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.add-lift-preview-diff {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(12, 14, 19, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text-primary);
+}
+
+.add-lift-preview-diff.diff-beginner {
+  color: #a9e3c0;
+  border-color: rgba(132, 201, 160, 0.5);
+}
+
+.add-lift-preview-diff.diff-intermediate {
+  color: #f4d690;
+  border-color: rgba(230, 192, 110, 0.5);
+}
+
+.add-lift-preview-diff.diff-advanced {
+  color: #ff9ea9;
+  border-color: rgba(235, 122, 136, 0.55);
+}
+
+.add-lift-preview-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 14, 19, 0.82);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.add-lift-preview-body {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.add-lift-preview-cat {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.add-lift-preview-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.add-lift-preview-muscles {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.add-lift-preview-cue {
+  margin: 2px 0 4px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  padding: 8px 10px;
+  border-radius: var(--r-xs);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+}
+
+.add-lift-preview-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.add-lift-preview-actions > button:first-child {
+  flex: 1;
+  min-height: 44px;
+}
+
+.add-lift-preview-actions > button:last-child {
+  min-height: 44px;
+  padding: 0 16px;
+}

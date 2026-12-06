@@ -280,6 +280,11 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const [addLiftFilter, setAddLiftFilter] = useState<ExerciseCategory | 'all'>('all');
   const [addLiftDiffFilter, setAddLiftDiffFilter] = useState<TrainingLevel | 'all'>('all');
   const [addLiftQuery, setAddLiftQuery] = useState<string>('');
+  const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
+  const previewHoldTimerRef = useRef<number | null>(null);
+  const previewPointerRef = useRef<{ pointerId: number; startX: number; startY: number } | null>(null);
+  const suppressAddTileClickRef = useRef<boolean>(false);
+  const previewAwaitingReleaseRef = useRef<boolean>(false);
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [muscleMapScope, setMuscleMapScope] = useState<'block' | 'all'>('block');
 
@@ -319,8 +324,36 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       if (holdTimerRef.current !== null) {
         window.clearTimeout(holdTimerRef.current);
       }
+      if (previewHoldTimerRef.current !== null) {
+        window.clearTimeout(previewHoldTimerRef.current);
+      }
     };
   }, []);
+
+  useEffect(() => {
+    if (!previewExercise) return;
+    let releaseTimer: number | null = null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewExercise(null);
+    };
+    const onRelease = () => {
+      if (!previewAwaitingReleaseRef.current) return;
+      if (releaseTimer !== null) window.clearTimeout(releaseTimer);
+      // Stay guarded just past the browser's synthetic click fired on finger lift
+      releaseTimer = window.setTimeout(() => {
+        previewAwaitingReleaseRef.current = false;
+      }, 80);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerup', onRelease, true);
+    window.addEventListener('touchend', onRelease, true);
+    return () => {
+      if (releaseTimer !== null) window.clearTimeout(releaseTimer);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerup', onRelease, true);
+      window.removeEventListener('touchend', onRelease, true);
+    };
+  }, [previewExercise]);
 
   // Mid-workout Lift Rank-Up Toast
   const [liftRankToast, setLiftRankToast] = useState<{
@@ -969,6 +1002,58 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         }),
       },
     ]);
+  };
+
+  const clearPreviewHold = () => {
+    if (previewHoldTimerRef.current !== null) {
+      window.clearTimeout(previewHoldTimerRef.current);
+      previewHoldTimerRef.current = null;
+    }
+    previewPointerRef.current = null;
+  };
+
+  const handleAddTilePointerDown = (e: React.PointerEvent<HTMLButtonElement>, ex: Exercise) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    clearPreviewHold();
+    previewPointerRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+    };
+    previewHoldTimerRef.current = window.setTimeout(() => {
+      previewHoldTimerRef.current = null;
+      previewPointerRef.current = null;
+      suppressAddTileClickRef.current = true;
+      previewAwaitingReleaseRef.current = true;
+      window.setTimeout(() => {
+        suppressAddTileClickRef.current = false;
+      }, 450);
+      setPreviewExercise(ex);
+      if ('vibrate' in navigator) {
+        try {
+          navigator.vibrate(18);
+        } catch {
+          // ignore
+        }
+      }
+    }, 360);
+  };
+
+  const handleAddTilePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const meta = previewPointerRef.current;
+    if (!meta || meta.pointerId !== e.pointerId) return;
+    if (Math.hypot(e.clientX - meta.startX, e.clientY - meta.startY) > 10) {
+      clearPreviewHold();
+    }
+  };
+
+  const handleAddTileClick = (exerciseId: string, hasCompleted: boolean) => {
+    if (suppressAddTileClickRef.current) {
+      suppressAddTileClickRef.current = false;
+      return;
+    }
+    if (hasCompleted) return;
+    toggleCustomExercise(exerciseId);
   };
 
   const removeExercise = (exIndex: number) => {
@@ -1641,11 +1726,14 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           {showAddLift && (
           <div className="add-lift-drawer">
             <div className="add-lift-header">
-              <span>
-                {draftExercises.length === 0
-                  ? 'Tap exercises to build today’s workout'
-                  : `Selected (${draftExercises.length}) · tap to add or remove`}
-              </span>
+              <div className="add-lift-header-copy">
+                <span>
+                  {draftExercises.length === 0
+                    ? 'Tap to add exercises'
+                    : `Selected (${draftExercises.length}) · tap to toggle`}
+                </span>
+                <small className="add-lift-hold-hint">Hold any option to preview form</small>
+              </div>
               <button
                 type="button"
                 className={draftExercises.length > 0 ? 'btn-primary add-lift-done-btn' : 'btn-ghost'}
@@ -1743,10 +1831,15 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                       key={ex.id}
                       type="button"
                       className={`add-lift-option cat-${ex.category} ${alreadyIn ? 'is-added' : ''} ${
-                        exBest ? 'is-ranked' : ''
-                      }`}
-                      disabled={hasCompleted}
-                      onClick={() => toggleCustomExercise(ex.id)}
+                        hasCompleted ? 'is-logged' : ''
+                      } ${exBest ? 'is-ranked' : ''}`}
+                      onPointerDown={(e) => handleAddTilePointerDown(e, ex)}
+                      onPointerMove={handleAddTilePointerMove}
+                      onPointerUp={clearPreviewHold}
+                      onPointerCancel={clearPreviewHold}
+                      onPointerLeave={clearPreviewHold}
+                      onContextMenu={(e) => e.preventDefault()}
+                      onClick={() => handleAddTileClick(ex.id, hasCompleted)}
                     >
                       <span className="add-lift-top">
                         <span className="add-lift-name">{ex.shortName}</span>
@@ -2650,6 +2743,85 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         </button>
       </section>
       )}
+
+      {/* Press-and-Hold Form GIF Thumbnail Preview from + Add Lift */}
+      {previewExercise && (() => {
+        const previewDraft = draftExercises.find((d) => d.exerciseId === previewExercise.id);
+        const previewInSession = Boolean(previewDraft);
+        const previewLogged = Boolean(previewDraft?.sets.some((s) => s.completed));
+        const previewDiff = getExerciseDifficulty(previewExercise);
+        return (
+          <div
+            className="add-lift-preview-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${previewExercise.name} form preview`}
+            onClick={() => {
+              if (previewAwaitingReleaseRef.current) return;
+              setPreviewExercise(null);
+            }}
+          >
+            <div className="add-lift-preview-card" onClick={(e) => e.stopPropagation()}>
+              <div className="add-lift-preview-media">
+                <img
+                  src={getGifUrl(previewExercise.gifFile)}
+                  alt={`${previewExercise.name} form demonstration`}
+                />
+                <span className={`add-lift-preview-diff diff-${previewDiff}`}>
+                  {TRAINING_LEVEL_META[previewDiff].label}
+                </span>
+                <button
+                  type="button"
+                  className="add-lift-preview-close"
+                  aria-label="Close preview"
+                  onClick={() => {
+                    if (previewAwaitingReleaseRef.current) return;
+                    setPreviewExercise(null);
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="add-lift-preview-body">
+                <span className="add-lift-preview-cat">
+                  {CATEGORY_LABELS[previewExercise.category]} · {previewExercise.defaultSets} ×{' '}
+                  {previewExercise.defaultReps}
+                </span>
+                <h3 className="add-lift-preview-title">{previewExercise.name}</h3>
+                <p className="add-lift-preview-muscles">{previewExercise.targetMuscles}</p>
+                {previewExercise.cues[0] && (
+                  <p className="add-lift-preview-cue">{previewExercise.cues[0]}</p>
+                )}
+                <div className="add-lift-preview-actions">
+                  {!previewLogged && (
+                    <button
+                      type="button"
+                      className={previewInSession ? 'btn-secondary' : 'btn-primary'}
+                      onClick={() => {
+                        if (previewAwaitingReleaseRef.current) return;
+                        toggleCustomExercise(previewExercise.id);
+                        setPreviewExercise(null);
+                      }}
+                    >
+                      {previewInSession ? 'Remove from Workout' : '+ Add to Workout'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => {
+                      if (previewAwaitingReleaseRef.current) return;
+                      setPreviewExercise(null);
+                    }}
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
