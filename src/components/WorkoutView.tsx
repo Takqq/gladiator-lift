@@ -243,11 +243,11 @@ function countCompletedSets(list: DraftExercise[]): number {
   return list.reduce((acc, ex) => acc + ex.sets.filter((s) => s.completed).length, 0);
 }
 
-function getDefaultFilterForBlock(block: BlockDraftKey): ExerciseCategory | 'all' {
-  if (block === 'mobility') return 'mobility';
-  if (block === 'cardio') return 'cardio';
-  if (block === 'dayA') return 'pull';
-  return 'push';
+function getDefaultFiltersForBlock(block: BlockDraftKey): ExerciseCategory[] {
+  if (block === 'mobility') return ['mobility'];
+  if (block === 'cardio') return ['cardio'];
+  if (block === 'dayA') return ['pull'];
+  return ['push'];
 }
 
 export const WorkoutView: React.FC<WorkoutViewProps> = ({
@@ -284,10 +284,10 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [showAddLift, setShowAddLift] = useState<boolean>(false);
-  const [addLiftFilter, setAddLiftFilter] = useState<ExerciseCategory | 'all'>(() =>
-    getDefaultFilterForBlock(workoutDraft.activeBlock)
+  const [addLiftFilters, setAddLiftFilters] = useState<ExerciseCategory[]>(() =>
+    getDefaultFiltersForBlock(workoutDraft.activeBlock)
   );
-  const [addLiftDiffFilter, setAddLiftDiffFilter] = useState<TrainingLevel | 'all'>('all');
+  const [addLiftDiffFilters, setAddLiftDiffFilters] = useState<TrainingLevel[]>([]);
   const [addLiftQuery, setAddLiftQuery] = useState<string>('');
   const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
   const previewHoldTimerRef = useRef<number | null>(null);
@@ -297,12 +297,26 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [muscleMapScope, setMuscleMapScope] = useState<'block' | 'all'>('block');
 
+  const toggleCategoryFilter = (cat: ExerciseCategory) => {
+    setAddLiftFilters((prev) => {
+      const next = prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat];
+      return next.length === CATEGORY_ORDER.length ? [] : next;
+    });
+  };
+
+  const toggleDiffFilter = (lvl: TrainingLevel) => {
+    setAddLiftDiffFilters((prev) => {
+      const next = prev.includes(lvl) ? prev.filter((l) => l !== lvl) : [...prev, lvl];
+      return next.length === 3 ? [] : next;
+    });
+  };
+
   // Open + Add Lift drawer when triggered from the ☰ Sidebar Menu
   const prevAddTriggerRef = useRef<number>(addLiftTrigger);
   useEffect(() => {
     if (addLiftTrigger > prevAddTriggerRef.current) {
       prevAddTriggerRef.current = addLiftTrigger;
-      setAddLiftFilter(getDefaultFilterForBlock(draftRef.current.activeBlock));
+      setAddLiftFilters(getDefaultFiltersForBlock(draftRef.current.activeBlock));
       setAddLiftQuery('');
       setShowAddLift(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -385,7 +399,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       prevProfileIdRef.current = profile.id;
       const loaded = loadOrCreateDraft(profile, recommendedStrengthDay);
       setWorkoutDraft(loaded);
-      setAddLiftFilter(getDefaultFilterForBlock(loaded.activeBlock));
+      setAddLiftFilters(getDefaultFiltersForBlock(loaded.activeBlock));
       setAddLiftQuery('');
       setStatusError('');
       setNowMs(Date.now());
@@ -959,7 +973,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   };
 
   const openAddLiftForCurrentBlock = () => {
-    setAddLiftFilter(getDefaultFilterForBlock(routineKey));
+    setAddLiftFilters(getDefaultFiltersForBlock(routineKey));
     setAddLiftQuery('');
     setShowAddLift(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1279,7 +1293,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       strengthDay: next === 'dayA' || next === 'dayB' ? next : prev.strengthDay,
       updatedAtMs: Date.now(),
     }));
-    setAddLiftFilter(getDefaultFilterForBlock(next));
+    setAddLiftFilters(getDefaultFiltersForBlock(next));
     setAddLiftQuery('');
   };
 
@@ -1767,48 +1781,57 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               onChange={(e) => setAddLiftQuery(e.target.value)}
             />
 
-            <div className="add-lift-filters" role="tablist" aria-label="Filter lifts by category">
+            <div className="add-lift-filters" role="group" aria-label="Filter lifts by category (multi-select)">
               <button
                 type="button"
-                role="tab"
-                aria-selected={addLiftFilter === 'all'}
-                className={`cat-chip ${addLiftFilter === 'all' ? 'is-active' : ''}`}
-                onClick={() => setAddLiftFilter('all')}
+                aria-pressed={addLiftFilters.length === 0}
+                className={`cat-chip ${addLiftFilters.length === 0 ? 'is-active' : ''}`}
+                onClick={() => setAddLiftFilters([])}
               >
                 All ({EXERCISES.length})
               </button>
-              {CATEGORY_ORDER.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  role="tab"
-                  aria-selected={addLiftFilter === cat}
-                  className={`cat-chip cat-${cat} ${addLiftFilter === cat ? 'is-active' : ''}`}
-                  onClick={() => setAddLiftFilter(cat)}
-                >
-                  <span className="cat-pip" aria-hidden="true" />
-                  <span>{CATEGORY_LABELS[cat]}</span>
-                </button>
-              ))}
+              {CATEGORY_ORDER.map((cat) => {
+                const isSelected = addLiftFilters.includes(cat);
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    aria-pressed={isSelected}
+                    className={`cat-chip cat-${cat} ${isSelected ? 'is-active' : ''}`}
+                    onClick={() => toggleCategoryFilter(cat)}
+                  >
+                    <span className="cat-pip" aria-hidden="true" />
+                    <span>{CATEGORY_LABELS[cat]}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="add-lift-diff-filters" role="tablist" aria-label="Filter lifts by difficulty">
-              {(['all', 'beginner', 'intermediate', 'advanced'] as Array<TrainingLevel | 'all'>).map(
-                (lvl) => (
+            <div className="add-lift-diff-filters" role="group" aria-label="Filter lifts by difficulty (multi-select)">
+              <button
+                type="button"
+                aria-pressed={addLiftDiffFilters.length === 0}
+                className={`diff-filter-chip diff-all ${
+                  addLiftDiffFilters.length === 0 ? 'is-active' : ''
+                }`}
+                onClick={() => setAddLiftDiffFilters([])}
+              >
+                All Levels
+              </button>
+              {(['beginner', 'intermediate', 'advanced'] as TrainingLevel[]).map((lvl) => {
+                const isSelected = addLiftDiffFilters.includes(lvl);
+                return (
                   <button
                     key={lvl}
                     type="button"
-                    role="tab"
-                    aria-selected={addLiftDiffFilter === lvl}
-                    className={`diff-filter-chip diff-${lvl} ${
-                      addLiftDiffFilter === lvl ? 'is-active' : ''
-                    }`}
-                    onClick={() => setAddLiftDiffFilter(lvl)}
+                    aria-pressed={isSelected}
+                    className={`diff-filter-chip diff-${lvl} ${isSelected ? 'is-active' : ''}`}
+                    onClick={() => toggleDiffFilter(lvl)}
                   >
-                    {lvl === 'all' ? 'All Levels' : TRAINING_LEVEL_META[lvl].label}
+                    {TRAINING_LEVEL_META[lvl].label}
                   </button>
-                )
-              )}
+                );
+              })}
             </div>
 
             <div className="add-lift-grid">
@@ -1818,9 +1841,13 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                     CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)
                 )
                 .filter((ex) => {
-                  if (addLiftFilter !== 'all' && ex.category !== addLiftFilter) return false;
+                  if (addLiftFilters.length > 0 && !addLiftFilters.includes(ex.category)) {
+                    return false;
+                  }
                   const diff = getExerciseDifficulty(ex);
-                  if (addLiftDiffFilter !== 'all' && diff !== addLiftDiffFilter) return false;
+                  if (addLiftDiffFilters.length > 0 && !addLiftDiffFilters.includes(diff)) {
+                    return false;
+                  }
                   const q = addLiftQuery.trim().toLowerCase();
                   if (!q) return true;
                   return (
