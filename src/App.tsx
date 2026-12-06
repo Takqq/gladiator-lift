@@ -19,6 +19,7 @@ import { LibraryView } from './components/LibraryView';
 import { HistoryView } from './components/HistoryView';
 import { FormGifModal } from './components/FormGifModal';
 import { GifLightbox } from './components/GifLightbox';
+import { MenuDrawer } from './components/MenuDrawer';
 import { ProfileSetupModal } from './components/ProfileSetupModal';
 import {
   SessionAchievement,
@@ -35,12 +36,62 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string }> = [
   { id: 'history', label: 'History' },
 ];
 
+const PREF_GIFS_KEY = 'gladiator_lift_pref_gifs_v1';
+const PREF_MUSCLE_MAP_KEY = 'gladiator_lift_pref_muscle_map_v1';
+const PREF_VOICE_KEY = 'gladiator_lift_timer_voice_v1';
+
+function readBoolPref(key: string, fallback: boolean): boolean {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === '1') return true;
+    if (raw === '0') return false;
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
 export const App: React.FC = () => {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [activeTab, setActiveTab] = useState<NavTab>('workout');
+  const [menuOpen, setMenuOpen] = useState<boolean>(false);
+  const [showInlineGifs, setShowInlineGifs] = useState<boolean>(() => readBoolPref(PREF_GIFS_KEY, true));
+  const [showMuscleMap, setShowMuscleMap] = useState<boolean>(() => readBoolPref(PREF_MUSCLE_MAP_KEY, false));
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => readBoolPref(PREF_VOICE_KEY, true));
+  const [addLiftTrigger, setAddLiftTrigger] = useState<number>(0);
   const [inspectedExercise, setInspectedExercise] = useState<Exercise | null>(null);
   const [zoomedExercise, setZoomedExercise] = useState<Exercise | null>(null);
   const [sessionSummary, setSessionSummary] = useState<SessionResultSummary | null>(null);
+
+  const toggleInlineGifs = () => {
+    setShowInlineGifs((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(PREF_GIFS_KEY, next ? '1' : '0');
+      } catch {}
+      return next;
+    });
+  };
+
+  const toggleMuscleMap = () => {
+    setShowMuscleMap((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(PREF_MUSCLE_MAP_KEY, next ? '1' : '0');
+      } catch {}
+      return next;
+    });
+  };
+
+  const toggleVoice = () => {
+    setVoiceEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(PREF_VOICE_KEY, next ? '1' : '0');
+      } catch {}
+      return next;
+    });
+  };
 
   useEffect(() => {
     saveAppState(state);
@@ -382,12 +433,28 @@ export const App: React.FC = () => {
       {/* Compact Sticky Top Forge Header */}
       <header className="top-bar">
         <div className="top-bar-inner">
-          <div className="brand-lockup">
-            <RankCrest rank={activeRank} size={34} />
-            <div>
-              <div className="brand-name">GLADIATOR LIFT</div>
-              <div className="brand-sub">
-                {activeRank.shortName} · <span className="cr-inline">{arena.overallCR} CR</span>
+          <div className="top-bar-left">
+            <button
+              type="button"
+              className="menu-trigger-btn"
+              aria-label="Open workout options menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(true)}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <line x1="4" y1="6.5" x2="20" y2="6.5" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <line x1="4" y1="17.5" x2="20" y2="17.5" />
+              </svg>
+            </button>
+
+            <div className="brand-lockup">
+              <RankCrest rank={activeRank} size={32} />
+              <div>
+                <div className="brand-name">GLADIATOR LIFT</div>
+                <div className="brand-sub">
+                  {activeRank.shortName} · <span className="cr-inline">{arena.overallCR} CR</span>
+                </div>
               </div>
             </div>
           </div>
@@ -436,11 +503,13 @@ export const App: React.FC = () => {
             bests={arena.bests}
             currentOverallCR={arena.overallCR}
             sessions={state.sessions}
+            showInlineGifs={showInlineGifs}
+            showMuscleMap={showMuscleMap}
+            voiceEnabled={voiceEnabled}
+            addLiftTrigger={addLiftTrigger}
+            onToggleVoice={toggleVoice}
             onInspectExercise={setInspectedExercise}
             onZoomGif={setZoomedExercise}
-            onSetTrainingLevel={(level) =>
-              handleUpdateProfile(activeProfile.id, { trainingLevel: level })
-            }
             onSetBlockOrder={(blockOrder) =>
               handleUpdateProfile(activeProfile.id, { blockOrder })
             }
@@ -528,6 +597,40 @@ export const App: React.FC = () => {
           </button>
         ))}
       </nav>
+
+      {/* Slide-Out Sidebar Menu (Difficulty, Display Toggles, Workout Order, Add Lift) */}
+      <MenuDrawer
+        open={menuOpen}
+        profile={activeProfile}
+        rank={activeRank}
+        overallCR={arena.overallCR}
+        showInlineGifs={showInlineGifs}
+        showMuscleMap={showMuscleMap}
+        voiceEnabled={voiceEnabled}
+        onClose={() => setMenuOpen(false)}
+        onSetTrainingLevel={(level) =>
+          handleUpdateProfile(activeProfile.id, { trainingLevel: level })
+        }
+        onSetBlockOrder={(blockOrder) =>
+          handleUpdateProfile(activeProfile.id, { blockOrder })
+        }
+        onToggleInlineGifs={toggleInlineGifs}
+        onToggleMuscleMap={toggleMuscleMap}
+        onToggleVoice={toggleVoice}
+        onOpenAddLift={() => {
+          setActiveTab('workout');
+          setAddLiftTrigger((n) => n + 1);
+        }}
+        onJumpToSettings={() => {
+          setActiveTab('history');
+          window.setTimeout(() => {
+            document.getElementById('profile-calibration-section')?.scrollIntoView({
+              behavior: 'smooth',
+              block: 'start',
+            });
+          }, 80);
+        }}
+      />
 
       {/* 4-Second Form GIF & WoW Rank Standards Modal */}
       <FormGifModal

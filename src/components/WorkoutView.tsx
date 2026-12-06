@@ -8,7 +8,6 @@ import {
   Profile,
   RoutineKey,
   SetEntry,
-  TrainingLevel,
   WorkoutSession,
 } from '../types';
 import {
@@ -58,9 +57,13 @@ interface WorkoutViewProps {
   bests: Record<string, ExerciseBest>;
   currentOverallCR: number;
   sessions: WorkoutSession[];
+  showInlineGifs: boolean;
+  showMuscleMap: boolean;
+  voiceEnabled: boolean;
+  addLiftTrigger: number;
+  onToggleVoice: () => void;
   onInspectExercise: (exercise: Exercise) => void;
   onZoomGif: (exercise: Exercise) => void;
-  onSetTrainingLevel: (level: TrainingLevel) => void;
   onSetBlockOrder: (order: BlockPhase[]) => void;
   onCompleteSession: (
     session: Omit<WorkoutSession, 'id' | 'crBefore' | 'crAfter'>,
@@ -71,7 +74,6 @@ interface WorkoutViewProps {
 const BARBELL_EXERCISE_IDS = new Set(['hip-thrust', 'rdl', 'overhead-press']);
 
 const ALL_BLOCK_KEYS: BlockDraftKey[] = ['mobility', 'dayA', 'dayB', 'cardio'];
-const VOICE_PREF_KEY = 'gladiator_lift_timer_voice_v1';
 
 interface TimedConfig {
   defaultMode: 'countdown' | 'stopwatch';
@@ -106,15 +108,6 @@ function getTimedConfig(ex: Exercise): TimedConfig | null {
     return { defaultMode: 'countdown', unit: 'min', prepSec: 0 };
   }
   return null;
-}
-
-function loadVoicePref(): boolean {
-  try {
-    const raw = localStorage.getItem(VOICE_PREF_KEY);
-    return raw === null ? true : raw === '1';
-  } catch {
-    return true;
-  }
 }
 
 const CATEGORY_ORDER: ExerciseCategory[] = [
@@ -255,9 +248,13 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   bests,
   currentOverallCR,
   sessions,
+  showInlineGifs,
+  showMuscleMap,
+  voiceEnabled,
+  addLiftTrigger,
+  onToggleVoice,
   onInspectExercise,
   onZoomGif,
-  onSetTrainingLevel,
   onSetBlockOrder,
   onCompleteSession,
 }) => {
@@ -279,13 +276,21 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   draftRef.current = workoutDraft;
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const [showInlineGifs, setShowInlineGifs] = useState<boolean>(true);
-  const [showLevelPicker, setShowLevelPicker] = useState<boolean>(false);
   const [showAddLift, setShowAddLift] = useState<boolean>(false);
   const [addLiftFilter, setAddLiftFilter] = useState<ExerciseCategory | 'all'>('all');
   const [addLiftQuery, setAddLiftQuery] = useState<string>('');
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [muscleMapScope, setMuscleMapScope] = useState<'block' | 'all'>('block');
+
+  // Open + Add Lift drawer when triggered from the ☰ Sidebar Menu
+  const prevAddTriggerRef = useRef<number>(addLiftTrigger);
+  useEffect(() => {
+    if (addLiftTrigger > prevAddTriggerRef.current) {
+      prevAddTriggerRef.current = addLiftTrigger;
+      setShowAddLift(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [addLiftTrigger]);
 
   // Press-and-hold drag-to-reorder state for the 3 workout blocks
   const blockOrder = useMemo(() => normalizeBlockOrder(profile.blockOrder), [profile.blockOrder]);
@@ -323,7 +328,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   // Hands-free Active Set Timer (for Stretches, Farmer's Carries & Cardio)
   const [activeSetTimer, setActiveSetTimer] = useState<ActiveSetTimer | null>(null);
-  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => loadVoicePref());
   const lastCueKeyRef = useRef<string>('');
 
   const [statusError, setStatusError] = useState<string>('');
@@ -428,15 +432,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     };
   }, [hasRunningSetTimer]);
 
-  const toggleVoice = () => {
-    setVoiceEnabled((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(VOICE_PREF_KEY, next ? '1' : '0');
-      } catch {}
-      return next;
-    });
-  };
+  const toggleVoice = onToggleVoice;
 
   // Compute live Active Set Timer metrics from wall-clock timestamps
   const setTimerState = useMemo(() => {
@@ -1458,11 +1454,11 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             );
           })}
         </div>
-        <p className={`block-reorder-hint ${draggingPhase ? 'is-active' : ''}`}>
-          {draggingPhase
-            ? 'Slide left or right to place · Release to save order'
-            : 'Hold & drag any block to customize your workout order'}
-        </p>
+        {draggingPhase && (
+          <p className="block-reorder-hint is-active">
+            Slide left or right to place · Release to save order
+          </p>
+        )}
       </section>
 
       {/* Hands-Free Active Set Timer Dock (Stretches 30s, Farmer's Carries Stopwatch, Cardio 15m) */}
@@ -1601,96 +1597,35 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         </div>
       )}
 
-      {/* Strength Day A/B Selector (whenever Strength block is active) + Compact Single-Row Utility Strip */}
-      <section className="routine-bar">
-        {activePhase === 'strength' && (
-          <div className="strength-day-switch" role="tablist" aria-label="Select Strength Day">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={strengthDay === 'dayA'}
-              className={`day-switch-btn ${strengthDay === 'dayA' ? 'is-active' : ''}`}
-              onClick={() => selectStrengthDay('dayA')}
-            >
-              <span>Day A · Pull &amp; Core</span>
-              {recommendedStrengthDay === 'dayA' && <span className="up-next-pill">NEXT</span>}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={strengthDay === 'dayB'}
-              className={`day-switch-btn ${strengthDay === 'dayB' ? 'is-active' : ''}`}
-              onClick={() => selectStrengthDay('dayB')}
-            >
-              <span>Day B · Push &amp; Legs</span>
-              {recommendedStrengthDay === 'dayB' && <span className="up-next-pill">NEXT</span>}
-            </button>
-          </div>
-        )}
-
-        <div className="utility-row">
-          <button
-            type="button"
-            className={`util-btn ${showLevelPicker ? 'is-accent' : ''}`}
-            aria-expanded={showLevelPicker}
-            onClick={() => {
-              setShowLevelPicker((v) => !v);
-              setShowAddLift(false);
-            }}
-          >
-            {TRAINING_LEVEL_META[profile.trainingLevel].shortLabel} ▾
-          </button>
-          <button
-            type="button"
-            className="util-btn"
-            onClick={() => setShowInlineGifs((v) => !v)}
-          >
-            {showInlineGifs ? 'GIFs: On' : 'GIFs: Off'}
-          </button>
-          <button
-            type="button"
-            className={`util-btn util-add ${showAddLift ? 'is-accent' : ''}`}
-            onClick={() => {
-              setShowAddLift((v) => !v);
-              setShowLevelPicker(false);
-            }}
-          >
-            + Add Lift
-          </button>
-        </div>
-
-        {showLevelPicker && (
-          <div className="level-picker-drawer" role="region" aria-label="Select difficulty track">
-            <div className="level-picker-pills" role="tablist" aria-label="Training difficulty track">
-              {(['beginner', 'intermediate', 'advanced'] as TrainingLevel[]).map((lvl) => (
-                <button
-                  key={lvl}
-                  type="button"
-                  role="tab"
-                  aria-selected={profile.trainingLevel === lvl}
-                  className={`level-pill ${profile.trainingLevel === lvl ? 'is-active' : ''}`}
-                  onClick={() => {
-                    if (profile.trainingLevel === lvl) {
-                      setShowLevelPicker(false);
-                    } else {
-                      onSetTrainingLevel(lvl);
-                    }
-                  }}
-                >
-                  {TRAINING_LEVEL_META[lvl].label}
-                </button>
-              ))}
+      {/* Strength Day A/B Selector (only when on Strength) + On-Demand Add Lift Drawer */}
+      {(activePhase === 'strength' || showAddLift) && (
+        <section className="routine-bar">
+          {activePhase === 'strength' && (
+            <div className="strength-day-switch" role="tablist" aria-label="Select Strength Day">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={strengthDay === 'dayA'}
+                className={`day-switch-btn ${strengthDay === 'dayA' ? 'is-active' : ''}`}
+                onClick={() => selectStrengthDay('dayA')}
+              >
+                <span>Day A · Pull &amp; Core</span>
+                {recommendedStrengthDay === 'dayA' && <span className="up-next-pill">NEXT</span>}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={strengthDay === 'dayB'}
+                className={`day-switch-btn ${strengthDay === 'dayB' ? 'is-active' : ''}`}
+                onClick={() => selectStrengthDay('dayB')}
+              >
+                <span>Day B · Push &amp; Legs</span>
+                {recommendedStrengthDay === 'dayB' && <span className="up-next-pill">NEXT</span>}
+              </button>
             </div>
-            <p className="level-picker-desc">
-              <strong>
-                {TRAINING_LEVEL_META[profile.trainingLevel].label} · {activeBlockShortLabel}:
-              </strong>{' '}
-              {ROUTINE_PRESETS[routineKey].levels[profile.trainingLevel].description}
-            </p>
-          </div>
-        )}
+          )}
 
-        {showAddLift && (
+          {showAddLift && (
           <div className="add-lift-drawer">
             <div className="add-lift-header">
               <span>Add any exercise to this session</span>
@@ -1812,27 +1747,30 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             </div>
           </div>
         )}
-      </section>
+        </section>
+      )}
 
-      {/* Live Interactive Block Muscle Map */}
-      <MuscleBodyMap
-        exercises={muscleMapScope === 'block' ? blockMuscleExercises : fullSessionMuscleExercises}
-        title={
-          muscleMapScope === 'block'
-            ? `${activeBlockShortLabel} Muscle Map`
-            : 'Full Session Muscle Map'
-        }
-        subtitle="Tap any muscle to inspect exercises."
-        collapsible
-        defaultOpen={false}
-        storageKey="gladiator_lift_muscle_map_open_v1"
-        scopeToggle={{
-          activeScope: muscleMapScope,
-          onChangeScope: setMuscleMapScope,
-          blockLabel: activeBlockShortLabel,
-          allCount: fullSessionMuscleExercises.length,
-        }}
-      />
+      {/* Optional Live Interactive Block Muscle Map (toggled cleanly from ☰ Menu) */}
+      {showMuscleMap && (
+        <MuscleBodyMap
+          exercises={muscleMapScope === 'block' ? blockMuscleExercises : fullSessionMuscleExercises}
+          title={
+            muscleMapScope === 'block'
+              ? `${activeBlockShortLabel} Muscle Map`
+              : 'Full Session Muscle Map'
+          }
+          subtitle="Tap any muscle to inspect exercises."
+          collapsible
+          defaultOpen
+          storageKey="gladiator_lift_muscle_map_open_v1"
+          scopeToggle={{
+            activeScope: muscleMapScope,
+            onChangeScope: setMuscleMapScope,
+            blockLabel: activeBlockShortLabel,
+            allCount: fullSessionMuscleExercises.length,
+          }}
+        />
+      )}
 
       {/* Exercise Cards */}
       <section className="exercise-list" aria-label="Active workout exercises">
@@ -2504,6 +2442,20 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           );
         })}
       </section>
+
+      {/* Calm Single Add-Exercise Trigger Below Active List */}
+      {!showAddLift && (
+        <button
+          type="button"
+          className="btn-secondary btn-full add-exercise-inline-btn"
+          onClick={() => {
+            setShowAddLift(true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        >
+          + Add an Exercise
+        </button>
+      )}
 
       {/* Finish Session (Logs ALL banked blocks in one batch) */}
       <section className="finish-panel">
