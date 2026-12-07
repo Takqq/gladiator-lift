@@ -1477,7 +1477,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           <div className="clock-readout-inline">
             <span className={`clock-dot ${sessionRunning ? 'is-live' : ''}`} aria-hidden="true" />
             <span className="tabular-compact">{formatClock(sessionSec)}</span>
-            <span className="clock-cap">/ 60m</span>
             <span className="clock-next-tag">
               {isClockLive
                 ? `Block ${clockBlockIndex}`
@@ -1724,10 +1723,10 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         </div>
       )}
 
-      {/* Strength Day A/B Selector (only when on Strength) + On-Demand Add Lift Drawer */}
+      {/* Strength Day A/B Selector (hidden while picking exercises to reduce clutter) + On-Demand Add Lift Drawer */}
       {(activePhase === 'strength' || showAddLift) && (
         <section className="routine-bar">
-          {activePhase === 'strength' && (
+          {activePhase === 'strength' && !showAddLift && (
             <div className="strength-day-switch" role="tablist" aria-label="Select Strength Day">
               <button
                 type="button"
@@ -2136,26 +2135,34 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   </button>
                 </div>
 
-                <div className="exercise-head-actions">
-                  {(ex.beginnerAltId || ex.rxUpgradeId) && (
-                    <button
-                      type="button"
-                      className="btn-swap-var"
-                      onClick={() =>
-                        swapExerciseVariation(exIdx, (ex.beginnerAltId ?? ex.rxUpgradeId)!)
-                      }
-                    >
-                      {ex.beginnerAltId ? 'Easier Swap' : 'Step Up'}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn-form-guide"
-                    onClick={() => onInspectExercise(ex)}
-                  >
-                    Form &amp; Ranks
-                  </button>
-                </div>
+                {(ex.beginnerAltId || ex.rxUpgradeId || !showInlineGifs) && (
+                  <div className="exercise-head-actions">
+                    {(ex.beginnerAltId || ex.rxUpgradeId) && (() => {
+                      const swapId = (ex.beginnerAltId ?? ex.rxUpgradeId)!;
+                      const swapTarget = EXERCISE_MAP[swapId];
+                      return (
+                        <button
+                          type="button"
+                          className="btn-swap-var"
+                          onClick={() => swapExerciseVariation(exIdx, swapId)}
+                        >
+                          {ex.beginnerAltId
+                            ? `Easier: ${swapTarget?.shortName ?? 'Swap'}`
+                            : `Harder: ${swapTarget?.shortName ?? 'Swap'}`}
+                        </button>
+                      );
+                    })()}
+                    {!showInlineGifs && (
+                      <button
+                        type="button"
+                        className="btn-form-guide"
+                        onClick={() => onInspectExercise(ex)}
+                      >
+                        Form &amp; Ranks
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Inline 4-second looping biomechanical Form GIF (tap GIF to zoom fullscreen!) */}
@@ -2531,8 +2538,12 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                       <div className="set-num-cell">
                         <span className="set-num">{sIdx + 1}</span>
                         {!isCompletionOnly && setCR > 0 && (
-                          <span className="set-cr-hint" style={{ color: setRank.accentColor }}>
-                            {setCR}
+                          <span
+                            className="set-cr-hint"
+                            style={{ color: setRank.accentColor }}
+                            title={`Projected ${setCR} CR (${setRank.name})`}
+                          >
+                            {setCR} CR
                           </span>
                         )}
                       </div>
@@ -2739,7 +2750,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             <strong className="finish-val">{formatWeight(liveVolumeLbs, profile.unit)}</strong>
           </div>
           <div>
-            <span className="meta-label">Current Arena CR</span>
+            <span className="meta-label">Your Rating</span>
             <strong className="finish-val">{currentOverallCR} CR</strong>
           </div>
         </div>
@@ -2786,8 +2797,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
         <button type="button" className="btn-primary btn-full" onClick={handleFinishSession}>
           {bankedBlockSummary.length > 1
-            ? `Lock In Full Session (${allCompletedSetsCount} Sets) & Update Arena`
-            : 'Lock In Session & Update Arena Rating'}
+            ? `Finish & Save Workout (${allCompletedSetsCount} Sets)`
+            : 'Finish & Save Workout'}
         </button>
 
         <button type="button" className="btn-ghost btn-clear-draft" onClick={handleDiscardDraft}>

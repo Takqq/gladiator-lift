@@ -1826,17 +1826,17 @@ export const TRAINING_LEVEL_META: Record<
   beginner: {
     label: 'Beginner',
     shortLabel: 'Beginner',
-    summary: '5 core stretches · scalable strength swaps (Lat Pulldown, Dead Bugs, Goblet Split Squat, Patrick Step-Down).',
+    summary: 'Guided machines, bodyweight basics, and joint-friendly stretches. Great if you are new or easing back in.',
   },
   intermediate: {
     label: 'Intermediate',
     shortLabel: 'Intermediate',
-    summary: '6 stretches (+Couch & Deep Squat) · Pull-Ups, Hanging Leg Raises, Pallof Press, Bulgarian & ATG Split Squats.',
+    summary: 'Free weights, pull-ups, single-leg work, and deeper mobility. Best if you already train regularly.',
   },
   advanced: {
     label: 'Advanced',
     shortLabel: 'Advanced',
-    summary: '7 full-armor stretches (+Forearms, Hamstrings & Shoulders) · Dragon Flags, Dead Hangs, Twist Stance & Planche Lean.',
+    summary: 'Weighted calisthenics, advanced core, heavy tendon holds, and full-body conditioning.',
   },
 };
 

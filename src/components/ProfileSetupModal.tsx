@@ -37,7 +37,7 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
   const [unit, setUnit] = useState<WeightUnit>('lbs');
   const [bwInput, setBwInput] = useState<string>('170');
   const [sexStandard, setSexStandard] = useState<SexStandard>('male');
-  const [trainingLevel, setTrainingLevel] = useState<TrainingLevel>('intermediate');
+  const [trainingLevel, setTrainingLevel] = useState<TrainingLevel>('beginner');
   const [showCreateForm, setShowCreateForm] = useState<boolean>(mode === 'onboarding');
   const [error, setError] = useState<string>('');
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -116,7 +116,7 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
     <form className="profile-form" onSubmit={handleSubmit}>
       <div className="field-group">
         <label htmlFor="new-prof-name" className="meta-label">
-          Athlete Name
+          Your Name
         </label>
         <input
           id="new-prof-name"
@@ -172,7 +172,7 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
       </div>
 
       <div className="field-group">
-        <span className="meta-label">Arena Rank Calibration</span>
+        <span className="meta-label">Rank Standards</span>
         <div className="seg-toggle" role="group" aria-label="Rank calibration">
           <button
             type="button"
@@ -192,7 +192,7 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
       </div>
 
       <div className="field-group">
-        <span className="meta-label">Starting Workout Track</span>
+        <span className="meta-label">Experience Level</span>
         <div className="seg-toggle seg-toggle-3" role="group" aria-label="Starting workout level">
           {(['beginner', 'intermediate', 'advanced'] as TrainingLevel[]).map((lvl) => (
             <button
@@ -215,7 +215,7 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
       )}
 
       <button type="submit" className="btn-primary btn-full">
-        {mode === 'onboarding' ? 'Create Profile & Enter Arena' : 'Add Athlete Profile'}
+        {mode === 'onboarding' ? 'Start Training' : 'Add Profile'}
       </button>
     </form>
   );
@@ -229,10 +229,9 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
           <div className="onboarding-hero">
             <RankCrest rank={starterRank} size={74} />
             <p className="meta-label promo-kicker">GLADIATOR LIFT</p>
-            <h1 className="onboarding-title">Enter the Arena</h1>
+            <h1 className="onboarding-title">Welcome to Gladiator Lift</h1>
             <p className="onboarding-sub">
-              Create your profile to calibrate bodyweight rank targets across strength, tendon holds,
-              mobility, and cardio.
+              Set up your profile so weights, stretches, and rank targets fit your body and level.
             </p>
           </div>
 
@@ -247,7 +246,7 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
                   className="btn-ghost"
                   onClick={() => fileRef.current?.click()}
                 >
-                  Restore from Backup JSON
+                  Already have a backup? Restore
                 </button>
                 <input
                   ref={fileRef}
