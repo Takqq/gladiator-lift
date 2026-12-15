@@ -610,8 +610,9 @@ export const EXERCISES: Exercise[] = [
     isBeginnerVariation: true,
     rxUpgradeId: 'pull-ups',
     standards: {
-      male: { combatant: 0.55, challenger: 0.72, rival: 0.90, duelist: 1.05, elite: 1.18, gladiator: 1.28, r1Gladiator: 1.45 },
-      female: { combatant: 0.42, challenger: 0.56, rival: 0.72, duelist: 0.86, elite: 0.98, gladiator: 1.08, r1Gladiator: 1.22 },
+      // Exact 1-to-1 scale with strict/weighted Pull-Ups so 0 assist matches 0 added weight to the exact CR
+      male: { combatant: 1.0, challenger: 1.15, rival: 1.32, duelist: 1.48, elite: 1.62, gladiator: 1.75, r1Gladiator: 1.95 },
+      female: { combatant: 0.78, challenger: 0.92, rival: 1.08, duelist: 1.22, elite: 1.34, gladiator: 1.45, r1Gladiator: 1.62 },
     },
   },
   {
@@ -1447,8 +1448,9 @@ export const EXERCISES: Exercise[] = [
     isBeginnerVariation: true,
     rxUpgradeId: 'weighted-dips',
     standards: {
-      male: { combatant: 0.55, challenger: 0.72, rival: 0.90, duelist: 1.05, elite: 1.18, gladiator: 1.30, r1Gladiator: 1.48 },
-      female: { combatant: 0.42, challenger: 0.56, rival: 0.72, duelist: 0.86, elite: 0.98, gladiator: 1.10, r1Gladiator: 1.25 },
+      // Exact 1-to-1 scale with Weighted Dips so 0 assist matches 0 added weight to the exact CR
+      male: { combatant: 1.0, challenger: 1.18, rival: 1.38, duelist: 1.58, elite: 1.74, gladiator: 1.90, r1Gladiator: 2.15 },
+      female: { combatant: 0.78, challenger: 0.94, rival: 1.10, duelist: 1.26, elite: 1.40, gladiator: 1.54, r1Gladiator: 1.72 },
     },
   },
   {
@@ -1708,6 +1710,32 @@ export const EXERCISES: Exercise[] = [
   // ISOMETRIC TENDON ARMOR PACK (HIGH-STIFFNESS, JOINT-SAFE STATIC HOLDS)
   // =========================================================================
   {
+    id: 'plank-hold',
+    name: 'Forearm Plank Hold (Core & Tendon Foundation)',
+    shortName: 'Plank Hold',
+    category: 'core',
+    routineGroup: 'beginner',
+    gifFile: 'plank-hold.gif',
+    videoUrl: 'https://www.youtube.com/watch?v=q4rDeHYMcIg',
+    defaultSets: 3,
+    defaultReps: '45s',
+    restSec: 45,
+    tempo: '45s braced straight-line hold',
+    targetMuscles: 'Abs & Core, Glutes, Shoulders, Lower Back Armor',
+    climbingTransfer: 'Simple, bulletproof full-body bracing foundation — pairs with Dead Hangs and Wall Sits as the Big 3.',
+    cues: [
+      'Plant elbows directly under shoulders with forearms parallel and toes tucked firmly into the floor.',
+      'Squeeze glutes, brace ribs down (zero lower-back sag), and form one straight rigid line from heels to head.',
+      'Hold steady for target seconds with smooth breathing — drop to knees if your lower back starts to dip.',
+    ],
+    scoringType: 'timed_hold',
+    durationUnit: 'sec',
+    standards: {
+      male: { combatant: 30, challenger: 50, rival: 75, duelist: 105, elite: 135, gladiator: 165, r1Gladiator: 240 },
+      female: { combatant: 25, challenger: 45, rival: 65, duelist: 90, elite: 120, gladiator: 150, r1Gladiator: 210 },
+    },
+  },
+  {
     id: 'wall-sit-iso',
     name: 'Wall Sit Isometric Hold (Patellar Tendon Armor)',
     shortName: 'Wall Sit Iso',
@@ -1955,6 +1983,8 @@ const BEGINNER_EXERCISE_IDS = new Set([
   'reverse-wrist-curl',
   'tibialis-raise',
   'calf-raises',
+  'dead-hang',
+  'plank-hold',
   'wall-sit-iso',
   'iso-calf-hold',
   'iso-split-squat-hold',
@@ -1965,7 +1995,6 @@ const BEGINNER_EXERCISE_IDS = new Set([
 
 const ADVANCED_EXERCISE_IDS = new Set([
   'dragon-flag',
-  'dead-hang',
   'twist-stance',
   'planche-lean',
   'weighted-dips',
@@ -1987,8 +2016,11 @@ export function getExerciseDifficulty(ex: Exercise): TrainingLevel {
   return 'intermediate';
 }
 
+export const KEEP_IT_SIMPLE_IDS: string[] = ['dead-hang', 'plank-hold', 'wall-sit-iso'];
+
 const ISOMETRIC_TENDON_IDS = new Set([
   'dead-hang',
+  'plank-hold',
   'lock-off-hold',
   'farmers-carry',
   'planche-lean',

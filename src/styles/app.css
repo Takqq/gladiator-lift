@@ -5416,3 +5416,70 @@ img {
   color: #7dd3fc;
   line-height: 1.3;
 }
+
+/* =========================================================================
+   KEEP IT SIMPLE · THE BIG 3 (HANG · PLANK · WALL SIT)
+   ========================================================================= */
+
+.btn-keep-simple-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 13px 16px;
+  border-radius: var(--r-sm);
+  border: 1px solid rgba(91, 192, 235, 0.42);
+  background: linear-gradient(180deg, rgba(91, 192, 235, 0.12), rgba(91, 192, 235, 0.04));
+  color: var(--text-primary);
+  text-align: center;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.btn-keep-simple-card:hover {
+  border-color: rgba(91, 192, 235, 0.7);
+  background: linear-gradient(180deg, rgba(91, 192, 235, 0.18), rgba(91, 192, 235, 0.07));
+}
+
+.keep-simple-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #7dd3fc;
+}
+
+.btn-keep-simple-card strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.keep-simple-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.btn-keep-simple-drawer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid rgba(91, 192, 235, 0.45);
+  background: rgba(91, 192, 235, 0.1);
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.btn-keep-simple-drawer strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: #bae6fd;
+}
+
+.btn-keep-simple-drawer span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}

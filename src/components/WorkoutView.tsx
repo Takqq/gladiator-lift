@@ -14,6 +14,7 @@ import {
 import {
   EXERCISE_MAP,
   EXERCISES,
+  KEEP_IT_SIMPLE_IDS,
   ROUTINE_PRESETS,
   TRAINING_LEVEL_META,
   getExerciseDifficulty,
@@ -63,6 +64,7 @@ interface WorkoutViewProps {
   showMuscleMap: boolean;
   voiceEnabled: boolean;
   addLiftTrigger: number;
+  keepItSimpleTrigger: number;
   onToggleVoice: () => void;
   onInspectExercise: (exercise: Exercise) => void;
   onZoomGif: (exercise: Exercise) => void;
@@ -164,13 +166,11 @@ function getStarterWeightForProfile(ex: Exercise, profile: Profile): number {
   return isFemale ? 25 : 45;
 }
 
-function buildBlockDraft(
-  key: BlockDraftKey,
+function buildDraftFromIds(
+  ids: string[],
   profile: Profile,
   sessions: WorkoutSession[]
 ): DraftExercise[] {
-  const ids = getPresetExerciseIds(key, profile.trainingLevel);
-
   const profileSessions = sessions.filter((s) => s.profileId === profile.id);
 
   return ids
@@ -202,6 +202,14 @@ function buildBlockDraft(
       return { exerciseId: id, sets };
     })
     .filter((d): d is DraftExercise => d !== null);
+}
+
+function buildBlockDraft(
+  key: BlockDraftKey,
+  profile: Profile,
+  sessions: WorkoutSession[]
+): DraftExercise[] {
+  return buildDraftFromIds(getPresetExerciseIds(key, profile.trainingLevel), profile, sessions);
 }
 
 function createFreshDraft(
@@ -262,6 +270,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   showMuscleMap,
   voiceEnabled,
   addLiftTrigger,
+  keepItSimpleTrigger,
   onToggleVoice,
   onInspectExercise,
   onZoomGif,
@@ -325,6 +334,41 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [addLiftTrigger]);
+
+  const loadKeepItSimple = () => {
+    const simpleDraft = buildDraftFromIds(KEEP_IT_SIMPLE_IDS, profile, sessions);
+    setWorkoutDraft((prev) => {
+      const targetBlock: BlockDraftKey = prev.strengthDay;
+      const existing = prev.blocks[targetBlock];
+      const completedExisting = existing.filter((d) => d.sets.some((s) => s.completed));
+      const keptIds = new Set(completedExisting.map((d) => d.exerciseId));
+      const merged = [
+        ...completedExisting,
+        ...simpleDraft.filter((d) => !keptIds.has(d.exerciseId)),
+      ];
+      return {
+        ...prev,
+        activeBlock: targetBlock,
+        blocks: {
+          ...prev.blocks,
+          [targetBlock]: merged,
+        },
+        updatedAtMs: Date.now(),
+      };
+    });
+    setShowAddLift(false);
+    setStatusError('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Load "Keep It Simple · The Big 3" when triggered from ☰ Sidebar Menu
+  const prevSimpleTriggerRef = useRef<number>(keepItSimpleTrigger);
+  useEffect(() => {
+    if (keepItSimpleTrigger > prevSimpleTriggerRef.current) {
+      prevSimpleTriggerRef.current = keepItSimpleTrigger;
+      loadKeepItSimple();
+    }
+  }, [keepItSimpleTrigger]);
 
   // Press-and-hold drag-to-reorder state for the 3 workout blocks
   const blockOrder = useMemo(() => normalizeBlockOrder(profile.blockOrder), [profile.blockOrder]);
@@ -2004,6 +2048,21 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 ? '+ Pick Cardio for Today'
                 : '+ Pick Exercises for Today'}
           </button>
+
+          {activePhase !== 'cardio' && (
+            <button
+              type="button"
+              className="btn-keep-simple-card"
+              onClick={loadKeepItSimple}
+            >
+              <span className="keep-simple-kicker">BEGINNER &amp; BUSY-DAY ESSENTIAL</span>
+              <strong>Keep It Simple · The Big 3</strong>
+              <span className="keep-simple-sub">
+                Dead Hangs · Plank Hold · Wall Sit Iso (10 min)
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             className="btn-ghost empty-workout-preset-btn"

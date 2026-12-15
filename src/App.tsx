@@ -59,6 +59,7 @@ export const App: React.FC = () => {
   const [showMuscleMap, setShowMuscleMap] = useState<boolean>(() => readBoolPref(PREF_MUSCLE_MAP_KEY, false));
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => readBoolPref(PREF_VOICE_KEY, true));
   const [addLiftTrigger, setAddLiftTrigger] = useState<number>(0);
+  const [keepItSimpleTrigger, setKeepItSimpleTrigger] = useState<number>(0);
   const [inspectedExercise, setInspectedExercise] = useState<Exercise | null>(null);
   const [zoomedExercise, setZoomedExercise] = useState<Exercise | null>(null);
   const [sessionSummary, setSessionSummary] = useState<SessionResultSummary | null>(null);
@@ -286,7 +287,8 @@ export const App: React.FC = () => {
       categoriesHit.has('push') ||
       categoriesHit.has('legs') ||
       categoriesHit.has('core') ||
-      categoriesHit.has('forearm');
+      categoriesHit.has('forearm') ||
+      categoriesHit.has('tendons');
     const isFullSweep = hasMobility && hasStrength && hasCardio;
 
     const xpBreakdown: XpLineItem[] = [
@@ -507,6 +509,7 @@ export const App: React.FC = () => {
             showMuscleMap={showMuscleMap}
             voiceEnabled={voiceEnabled}
             addLiftTrigger={addLiftTrigger}
+            keepItSimpleTrigger={keepItSimpleTrigger}
             onToggleVoice={toggleVoice}
             onInspectExercise={setInspectedExercise}
             onZoomGif={setZoomedExercise}
@@ -620,6 +623,10 @@ export const App: React.FC = () => {
         onOpenAddLift={() => {
           setActiveTab('workout');
           setAddLiftTrigger((n) => n + 1);
+        }}
+        onLoadKeepItSimple={() => {
+          setActiveTab('workout');
+          setKeepItSimpleTrigger((n) => n + 1);
         }}
         onJumpToSettings={() => {
           setActiveTab('history');

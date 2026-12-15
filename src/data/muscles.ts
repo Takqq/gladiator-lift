@@ -319,6 +319,10 @@ export const EXERCISE_MUSCLES: Record<string, ExerciseMuscleProfile> = {
     secondary: ['hamstrings', 'traps-upper-back', 'forearms', 'core'],
   },
   // Isometric Tendon Armor Pack
+  'plank-hold': {
+    primary: ['core'],
+    secondary: ['front-delts', 'glutes', 'quads', 'lower-back'],
+  },
   'wall-sit-iso': {
     primary: ['quads', 'glutes'],
     secondary: ['calves', 'core'],

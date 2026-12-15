@@ -19,6 +19,7 @@ interface MenuDrawerProps {
   onToggleMuscleMap: () => void;
   onToggleVoice: () => void;
   onOpenAddLift: () => void;
+  onLoadKeepItSimple: () => void;
   onJumpToSettings: () => void;
 }
 
@@ -43,6 +44,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   onToggleMuscleMap,
   onToggleVoice,
   onOpenAddLift,
+  onLoadKeepItSimple,
   onJumpToSettings,
 }) => {
   useEffect(() => {
@@ -215,6 +217,17 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           <section className="drawer-section">
             <h3 className="drawer-section-title">Quick Actions</h3>
             <div className="drawer-actions">
+              <button
+                type="button"
+                className="btn-keep-simple-drawer"
+                onClick={() => {
+                  onClose();
+                  onLoadKeepItSimple();
+                }}
+              >
+                <strong>Keep It Simple · The Big 3</strong>
+                <span>Dead Hangs · Plank Hold · Wall Sit Iso</span>
+              </button>
               <button
                 type="button"
                 className="btn-secondary btn-full"
