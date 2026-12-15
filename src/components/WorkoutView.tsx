@@ -236,6 +236,7 @@ function createFreshDraft(
     clockBaseSec: 0,
     clockStartedAtMs: null,
     restEndsAtMs: null,
+    collapsedIds: {},
     notes: '',
     updatedAtMs: Date.now(),
   };
@@ -306,7 +307,35 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const previewPointerRef = useRef<{ pointerId: number; startX: number; startY: number } | null>(null);
   const suppressAddTileClickRef = useRef<boolean>(false);
   const previewAwaitingReleaseRef = useRef<boolean>(false);
-  const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
+  const pendingAutoFoldRef = useRef<Set<string>>(new Set());
+  const collapsedIds = workoutDraft.collapsedIds ?? {};
+  const setExerciseCollapsed = (exerciseId: string, collapsed: boolean) => {
+    pendingAutoFoldRef.current.delete(exerciseId);
+    setWorkoutDraft((prev) => {
+      const nextCollapsed: Record<string, boolean> = { ...(prev.collapsedIds ?? {}) };
+      if (collapsed) {
+        nextCollapsed[exerciseId] = true;
+      } else {
+        delete nextCollapsed[exerciseId];
+      }
+      const next: PersistedWorkoutDraft = {
+        ...prev,
+        collapsedIds: nextCollapsed,
+        updatedAtMs: Date.now(),
+      };
+      draftRef.current = next;
+      saveWorkoutDraft(next);
+      return next;
+    });
+  };
+  const scheduleAutoFold = (exerciseId: string) => {
+    pendingAutoFoldRef.current.add(exerciseId);
+    window.setTimeout(() => {
+      if (pendingAutoFoldRef.current.has(exerciseId)) {
+        setExerciseCollapsed(exerciseId, true);
+      }
+    }, 550);
+  };
   const [muscleMapScope, setMuscleMapScope] = useState<'block' | 'all'>('block');
 
   const toggleCategoryFilter = (cat: ExerciseCategory) => {
@@ -472,7 +501,23 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   useEffect(() => {
     const flushAndSync = () => {
-      saveWorkoutDraft(draftRef.current);
+      if (pendingAutoFoldRef.current.size > 0) {
+        const mergedCollapsed = { ...(draftRef.current.collapsedIds ?? {}) };
+        pendingAutoFoldRef.current.forEach((id) => {
+          mergedCollapsed[id] = true;
+        });
+        pendingAutoFoldRef.current.clear();
+        const flushed: PersistedWorkoutDraft = {
+          ...draftRef.current,
+          collapsedIds: mergedCollapsed,
+          updatedAtMs: Date.now(),
+        };
+        draftRef.current = flushed;
+        setWorkoutDraft(flushed);
+        saveWorkoutDraft(flushed);
+      } else {
+        saveWorkoutDraft(draftRef.current);
+      }
       if (document.visibilityState === 'visible') {
         setNowMs(Date.now());
       }
@@ -643,6 +688,15 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         updatedAtMs: now,
       };
     });
+
+    if (targetDraft) {
+      const willAllBeDone = targetDraft.sets.every((s, si) =>
+        si === timer.setIndex ? true : s.completed
+      );
+      if (willAllBeDone) {
+        scheduleAutoFold(timer.exerciseId);
+      }
+    }
 
     if (autoCompleted) {
       playTimerDoneChime();
@@ -946,10 +1000,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           si === setIndex ? true : s.completed
         );
         if (willAllBeDone) {
-          const exId = targetDraft.exerciseId;
-          window.setTimeout(() => {
-            setCollapsedIds((prev) => ({ ...prev, [exId]: true }));
-          }, 550);
+          scheduleAutoFold(targetDraft.exerciseId);
         }
       }
 
@@ -1128,7 +1179,23 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   };
 
   const removeExercise = (exIndex: number) => {
-    updateCurrentBlockExercises((prev) => prev.filter((_, i) => i !== exIndex));
+    const removedId = draftExercises[exIndex]?.exerciseId;
+    setWorkoutDraft((prev) => {
+      const nextCollapsed = { ...(prev.collapsedIds ?? {}) };
+      if (removedId) delete nextCollapsed[removedId];
+      const next: PersistedWorkoutDraft = {
+        ...prev,
+        blocks: {
+          ...prev.blocks,
+          [prev.activeBlock]: prev.blocks[prev.activeBlock].filter((_, i) => i !== exIndex),
+        },
+        collapsedIds: nextCollapsed,
+        updatedAtMs: Date.now(),
+      };
+      draftRef.current = next;
+      saveWorkoutDraft(next);
+      return next;
+    });
   };
 
   const swapExerciseVariation = (exIndex: number, targetId: string) => {
@@ -1290,7 +1357,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
     // Clear active draft after successful batch save and prep next clean session
     clearWorkoutDraft(profile.id);
-    setCollapsedIds({});
     const nextDay: 'dayA' | 'dayB' =
       primaryRoutineKey === 'dayA'
         ? 'dayB'
@@ -1308,7 +1374,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       return;
     }
     clearWorkoutDraft(profile.id);
-    setCollapsedIds({});
     setWorkoutDraft(createFreshDraft(profile, recommendedStrengthDay));
     setStatusError('');
   };
@@ -2183,7 +2248,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   <button
                     type="button"
                     className="collapsed-card-btn"
-                    onClick={() => setCollapsedIds((prev) => ({ ...prev, [ex.id]: false }))}
+                    onClick={() => setExerciseCollapsed(ex.id, false)}
                   >
                     <div className="collapsed-card-left">
                       <span className={`collapsed-check ${isAllDone ? 'is-done' : ''}`} aria-hidden="true">
@@ -2798,7 +2863,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                     <button
                       type="button"
                       className="btn-mini is-on"
-                      onClick={() => setCollapsedIds((prev) => ({ ...prev, [ex.id]: true }))}
+                      onClick={() => setExerciseCollapsed(ex.id, true)}
                     >
                       ✓ Fold
                     </button>

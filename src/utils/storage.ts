@@ -20,6 +20,7 @@ export interface PersistedWorkoutDraft {
   clockBaseSec: number;
   clockStartedAtMs: number | null;
   restEndsAtMs: number | null;
+  collapsedIds?: Record<string, boolean>;
   notes: string;
   updatedAtMs: number;
 }
@@ -84,6 +85,14 @@ export function loadWorkoutDraft(profileId: string): PersistedWorkoutDraft | nul
       }
     }
 
+    const rawCollapsed = parsed.collapsedIds;
+    const collapsedIds: Record<string, boolean> = {};
+    if (rawCollapsed && typeof rawCollapsed === 'object') {
+      for (const [k, v] of Object.entries(rawCollapsed)) {
+        if (v === true) collapsedIds[k] = true;
+      }
+    }
+
     return {
       draftVersion: parsed.draftVersion ?? 2,
       profileId,
@@ -100,6 +109,7 @@ export function loadWorkoutDraft(profileId: string): PersistedWorkoutDraft | nul
       clockBaseSec: typeof parsed.clockBaseSec === 'number' && parsed.clockBaseSec >= 0 ? parsed.clockBaseSec : 0,
       clockStartedAtMs: typeof parsed.clockStartedAtMs === 'number' ? parsed.clockStartedAtMs : null,
       restEndsAtMs: typeof parsed.restEndsAtMs === 'number' ? parsed.restEndsAtMs : null,
+      collapsedIds,
       notes: typeof parsed.notes === 'string' ? parsed.notes : '',
       updatedAtMs: typeof parsed.updatedAtMs === 'number' ? parsed.updatedAtMs : Date.now(),
     };
