@@ -12,6 +12,12 @@ import {
 } from './utils/scoring';
 import { EXERCISE_MAP } from './data/exercises';
 import { WOW_RANK_TIERS, getRankForCR } from './data/ranks';
+import {
+  ThemeId,
+  applyThemeToDocument,
+  loadSavedThemeId,
+  saveThemeId,
+} from './data/themes';
 import { RankCrest } from './components/RankCrest';
 import { WorkoutView } from './components/WorkoutView';
 import { ArenaView } from './components/ArenaView';
@@ -58,6 +64,7 @@ export const App: React.FC = () => {
   const [showInlineGifs, setShowInlineGifs] = useState<boolean>(() => readBoolPref(PREF_GIFS_KEY, true));
   const [showMuscleMap, setShowMuscleMap] = useState<boolean>(() => readBoolPref(PREF_MUSCLE_MAP_KEY, false));
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => readBoolPref(PREF_VOICE_KEY, true));
+  const [themeId, setThemeId] = useState<ThemeId>(() => loadSavedThemeId());
   const [addLiftTrigger, setAddLiftTrigger] = useState<number>(0);
   const [keepItSimpleTrigger, setKeepItSimpleTrigger] = useState<number>(0);
   const [inspectedExercise, setInspectedExercise] = useState<Exercise | null>(null);
@@ -93,6 +100,16 @@ export const App: React.FC = () => {
       return next;
     });
   };
+
+  const handleSelectTheme = (nextTheme: ThemeId) => {
+    setThemeId(nextTheme);
+    saveThemeId(nextTheme);
+    applyThemeToDocument(nextTheme);
+  };
+
+  useEffect(() => {
+    applyThemeToDocument(themeId);
+  }, [themeId]);
 
   useEffect(() => {
     saveAppState(state);
@@ -610,7 +627,9 @@ export const App: React.FC = () => {
         showInlineGifs={showInlineGifs}
         showMuscleMap={showMuscleMap}
         voiceEnabled={voiceEnabled}
+        themeId={themeId}
         onClose={() => setMenuOpen(false)}
+        onSelectTheme={handleSelectTheme}
         onSetTrainingLevel={(level) =>
           handleUpdateProfile(activeProfile.id, { trainingLevel: level })
         }

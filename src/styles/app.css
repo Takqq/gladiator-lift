@@ -67,7 +67,7 @@ img {
   position: sticky;
   top: 0;
   z-index: 30;
-  background-color: #121419;
+  background-color: var(--bg-chrome);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -189,7 +189,7 @@ img {
   right: 0;
   bottom: 0;
   z-index: 35;
-  background: #121419;
+  background: var(--bg-chrome);
   border-top: 1px solid var(--border-strong);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -220,7 +220,7 @@ img {
 
 .mobile-nav-btn.is-active {
   color: var(--text-primary);
-  background: rgba(217, 38, 56, 0.08);
+  background: var(--crimson-wash);
 }
 
 .mobile-nav-btn.is-active .mobile-nav-indicator {
@@ -774,7 +774,7 @@ img {
   width: 100%;
   min-height: 42px;
   padding: 8px 12px;
-  background: rgba(217, 38, 56, 0.1);
+  background: var(--crimson-wash);
   border: 1px solid var(--crimson-deep);
   border-radius: var(--r-sm);
   color: var(--text-primary);
@@ -1385,11 +1385,12 @@ img {
   background: rgba(14, 15, 18, 0.88);
   border: 1px solid var(--crimson-deep);
   border-radius: 2px;
+  color: #ffffff;
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 11px;
   letter-spacing: 0.05em;
-  color: var(--text-primary);
+  color: #ffffff;
   pointer-events: none;
 }
 
@@ -1653,7 +1654,7 @@ img {
    ========================================================================= */
 
 .arena-hero {
-  background: linear-gradient(155deg, #1b1d24 0%, #121419 72%, rgba(217, 38, 56, 0.14) 100%);
+  background: linear-gradient(155deg, var(--bg-elevated) 0%, var(--bg-surface) 72%, var(--crimson-wash) 100%);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-md);
   padding: 18px;
@@ -2202,6 +2203,7 @@ img {
   background: rgba(14, 15, 18, 0.88);
   border: 1px solid var(--crimson-deep);
   border-radius: var(--r-xs);
+  color: #ffffff;
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 12px;
@@ -3166,8 +3168,8 @@ img {
 }
 
 .summary-modal.is-promotion {
-  background-color: #16181d;
-  background-image: radial-gradient(circle at 50% 24%, rgba(217, 38, 56, 0.24) 0%, #16181d 62%);
+  background-color: var(--bg-surface);
+  background-image: radial-gradient(circle at 50% 24%, var(--crimson-wash) 0%, var(--bg-surface) 62%);
   border-top-width: 3px;
 }
 
@@ -4205,7 +4207,7 @@ img {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  background: radial-gradient(circle at 50% 40%, rgba(217, 38, 56, 0.06) 0%, #0e1117 75%);
+  background: radial-gradient(circle at 50% 40%, var(--crimson-wash) 0%, var(--bg-input) 75%);
   border: 1px solid var(--border-subtle);
   border-radius: var(--r-sm);
   padding: 10px 8px 8px;
@@ -4861,9 +4863,9 @@ img {
 .drawer-panel {
   width: min(332px, 88vw);
   height: 100%;
-  background: #13161d;
+  background: var(--bg-surface);
   border-right: 1px solid var(--border-subtle);
-  box-shadow: 12px 0 36px rgba(0, 0, 0, 0.65);
+  box-shadow: 12px 0 36px rgba(0, 0, 0, 0.45);
   display: flex;
   flex-direction: column;
   animation: drawerSlideIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
@@ -4877,7 +4879,7 @@ img {
   gap: 10px;
   padding: 16px 16px 14px;
   border-bottom: 1px solid var(--border-subtle);
-  background: #101319;
+  background: var(--bg-chrome);
 }
 
 .drawer-brand {
@@ -5102,7 +5104,7 @@ img {
 .diff-filter-chip.is-active {
   color: var(--text-primary);
   border-color: var(--crimson);
-  background: rgba(217, 38, 56, 0.14);
+  background: var(--crimson-wash);
 }
 
 .diff-filter-chip.diff-beginner.is-active {
@@ -5149,8 +5151,8 @@ img {
   font-weight: 700;
   line-height: 1;
   color: var(--text-primary);
-  background: rgba(217, 38, 56, 0.16);
-  border: 1px solid rgba(217, 38, 56, 0.45);
+  background: var(--crimson-wash);
+  border: 1px solid var(--crimson);
 }
 
 .empty-workout-title {
@@ -5488,4 +5490,218 @@ img {
 .btn-keep-simple-drawer span {
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+/* =========================================================================
+   APP THEME PICKER (☰ SIDEBAR DRAWER)
+   ========================================================================= */
+
+.theme-group-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.theme-group-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.theme-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.theme-swatch-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 9px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.theme-swatch-btn.is-full {
+  grid-column: 1 / -1;
+}
+
+.theme-swatch-btn.is-active {
+  border-color: var(--crimson);
+  background: var(--crimson-wash);
+  box-shadow: inset 0 0 0 1px var(--crimson);
+}
+
+.theme-swatch-dot {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  flex-shrink: 0;
+  overflow: hidden;
+  display: inline-block;
+}
+
+.theme-swatch-accent {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 11px;
+  height: 22px;
+}
+
+.theme-swatch-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-swatch-tag {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* =========================================================================
+   LIGHT MODE HIGH-CONTRAST POLISH
+   ========================================================================= */
+
+[data-theme-mode='light'] .top-bar,
+[data-theme-mode='light'] .mobile-bottom-nav {
+  box-shadow: 0 1px 6px rgba(15, 23, 42, 0.07);
+}
+
+[data-theme-mode='light'] .exercise-card,
+[data-theme-mode='light'] .clock-strip,
+[data-theme-mode='light'] .finish-panel,
+[data-theme-mode='light'] .panel-section,
+[data-theme-mode='light'] .arena-hero,
+[data-theme-mode='light'] .codex-card {
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+}
+
+[data-theme-mode='light'] .drawer-backdrop,
+[data-theme-mode='light'] .add-lift-preview-backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+[data-theme-mode='light'] .empty-workout-prompt {
+  background: var(--bg-surface);
+}
+
+[data-theme-mode='light'] .empty-workout-icon {
+  background: var(--crimson-wash);
+  border-color: var(--crimson);
+  color: var(--crimson);
+}
+
+[data-theme-mode='light'] .btn-keep-simple-card,
+[data-theme-mode='light'] .btn-keep-simple-drawer {
+  border-color: rgba(2, 132, 199, 0.4);
+  background: rgba(2, 132, 199, 0.08);
+}
+
+[data-theme-mode='light'] .keep-simple-kicker,
+[data-theme-mode='light'] .btn-keep-simple-drawer strong {
+  color: #0369a1;
+}
+
+[data-theme-mode='light'] .add-lift-option.is-added {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.1);
+}
+
+[data-theme-mode='light'] .add-lift-option.is-added .add-lift-cat-text {
+  color: #15803d;
+}
+
+[data-theme-mode='light'] .add-lift-diff.diff-beginner,
+[data-theme-mode='light'] .diff-filter-chip.diff-beginner.is-active {
+  color: #15803d;
+  border-color: rgba(21, 128, 61, 0.45);
+  background: rgba(21, 128, 61, 0.1);
+}
+
+[data-theme-mode='light'] .add-lift-diff.diff-intermediate,
+[data-theme-mode='light'] .diff-filter-chip.diff-intermediate.is-active {
+  color: #a16207;
+  border-color: rgba(161, 98, 7, 0.45);
+  background: rgba(161, 98, 7, 0.1);
+}
+
+[data-theme-mode='light'] .add-lift-diff.diff-advanced,
+[data-theme-mode='light'] .diff-filter-chip.diff-advanced.is-active {
+  color: #b91c1c;
+  border-color: rgba(185, 28, 28, 0.45);
+  background: rgba(185, 28, 28, 0.1);
+}
+
+[data-theme-mode='light'] .add-lift-iso-tag {
+  color: #0369a1;
+  border-color: rgba(2, 132, 199, 0.45);
+  background: rgba(2, 132, 199, 0.1);
+}
+
+[data-theme-mode='light'] .add-lift-option.is-ranked:not(.is-added) {
+  background: var(--bg-surface);
+}
+
+[data-theme-mode='light'] .btn-primary,
+[data-theme-mode='light'] .seg-btn.is-active,
+[data-theme-mode='light'] .btn-clock.is-running,
+[data-theme-mode='light'] .mobile-nav-btn.is-active .mobile-nav-indicator {
+  color: #ffffff;
+}
+
+[data-theme-mode='light'] .modal-backdrop {
+  background: rgba(15, 23, 42, 0.5);
+}
+
+[data-theme-mode='light'] .modal-card,
+[data-theme-mode='light'] .onboarding-card {
+  background: var(--bg-surface);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);
+}
+
+[data-theme-mode='light'] .onboarding-shell {
+  background: var(--bg-ground);
+}
+
+[data-theme-mode='light'] .set-row.is-done {
+  background: var(--ok-bg);
+}
+
+[data-theme-mode='light'] .toggle-switch {
+  background: var(--border-strong);
+}
+
+[data-theme-mode='light'] .toggle-switch.is-on {
+  background: var(--crimson);
+}
+
+[data-theme-mode='light'] .btn-timed-stopwatch {
+  background: rgba(14, 116, 144, 0.09);
+  border-color: rgba(14, 116, 144, 0.42);
+  color: #0e7490;
+}
+
+[data-theme-mode='light'] .btn-timed-stopwatch.is-active {
+  background: #0e7490;
+  border-color: #0e7490;
+  color: #ffffff;
 }

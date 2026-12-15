@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { BlockPhase, Profile, RankTier, TrainingLevel } from '../types';
 import { TRAINING_LEVEL_META } from '../data/exercises';
+import { THEMES, ThemeId, ThemeOption } from '../data/themes';
 import { normalizeBlockOrder } from '../utils/storage';
 import { RankCrest } from './RankCrest';
 
@@ -12,7 +13,9 @@ interface MenuDrawerProps {
   showInlineGifs: boolean;
   showMuscleMap: boolean;
   voiceEnabled: boolean;
+  themeId: ThemeId;
   onClose: () => void;
+  onSelectTheme: (themeId: ThemeId) => void;
   onSetTrainingLevel: (level: TrainingLevel) => void;
   onSetBlockOrder: (order: BlockPhase[]) => void;
   onToggleInlineGifs: () => void;
@@ -37,7 +40,9 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   showInlineGifs,
   showMuscleMap,
   voiceEnabled,
+  themeId,
   onClose,
+  onSelectTheme,
   onSetTrainingLevel,
   onSetBlockOrder,
   onToggleInlineGifs,
@@ -59,6 +64,35 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   if (!open) return null;
 
   const blockOrder = normalizeBlockOrder(profile.blockOrder);
+  const originalTheme = THEMES.find((t) => t.group === 'original')!;
+  const darkThemes = THEMES.filter((t) => t.group === 'dark');
+  const lightThemes = THEMES.filter((t) => t.group === 'light');
+
+  const renderThemeBtn = (t: ThemeOption, isFull = false) => {
+    const active = themeId === t.id;
+    return (
+      <button
+        key={t.id}
+        type="button"
+        aria-pressed={active}
+        className={`theme-swatch-btn ${active ? 'is-active' : ''} ${isFull ? 'is-full' : ''}`}
+        onClick={() => onSelectTheme(t.id)}
+      >
+        <span
+          className="theme-swatch-dot"
+          style={{ backgroundColor: t.bgSwatch }}
+          aria-hidden="true"
+        >
+          <span
+            className="theme-swatch-accent"
+            style={{ backgroundColor: t.accentSwatch }}
+          />
+        </span>
+        <span className="theme-swatch-name">{t.name}</span>
+        {isFull && <span className="theme-swatch-tag">Original</span>}
+      </button>
+    );
+  };
 
   const moveBlock = (index: number, dir: -1 | 1) => {
     const target = index + dir;
@@ -174,7 +208,29 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
             </button>
           </section>
 
-          {/* 3. Workout Block Order */}
+          {/* 3. App Theme (Original + 5 Dark + 5 Light) */}
+          <section className="drawer-section">
+            <h3 className="drawer-section-title">App Theme</h3>
+            <div className="theme-group-block">
+              <div className="theme-swatch-grid">
+                {renderThemeBtn(originalTheme, true)}
+              </div>
+            </div>
+            <div className="theme-group-block">
+              <span className="theme-group-label">Dark Themes (5)</span>
+              <div className="theme-swatch-grid">
+                {darkThemes.map((t) => renderThemeBtn(t))}
+              </div>
+            </div>
+            <div className="theme-group-block">
+              <span className="theme-group-label">Light Themes (5)</span>
+              <div className="theme-swatch-grid">
+                {lightThemes.map((t) => renderThemeBtn(t))}
+              </div>
+            </div>
+          </section>
+
+          {/* 4. Workout Block Order */}
           <section className="drawer-section">
             <h3 className="drawer-section-title">Workout Order</h3>
             <p className="drawer-hint">Choose which block you like to do first, second, and third.</p>
