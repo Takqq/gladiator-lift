@@ -1355,10 +1355,16 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const dragListenersCleanupRef = useRef<(() => void) | null>(null);
+
   const clearBlockDrag = () => {
     if (holdTimerRef.current !== null) {
       window.clearTimeout(holdTimerRef.current);
       holdTimerRef.current = null;
+    }
+    if (dragListenersCleanupRef.current) {
+      dragListenersCleanupRef.current();
+      dragListenersCleanupRef.current = null;
     }
     const meta = dragMetaRef.current;
     if (meta && stepperRef.current?.hasPointerCapture?.(meta.pointerId)) {
@@ -1374,8 +1380,71 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     if (suppressNextClickRef.current) {
       window.setTimeout(() => {
         suppressNextClickRef.current = false;
-      }, 80);
+      }, 120);
     }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (dragListenersCleanupRef.current) {
+        dragListenersCleanupRef.current();
+        dragListenersCleanupRef.current = null;
+      }
+    };
+  }, []);
+
+  const updateDragPosition = (clientX: number, clientY: number) => {
+    const meta = dragMetaRef.current;
+    if (!meta) return;
+
+    if (!meta.active) {
+      // Cancel press-and-hold if finger moves noticeably before hold triggers (user is scrolling)
+      const dist = Math.hypot(clientX - meta.startX, clientY - meta.startY);
+      if (dist > 14) {
+        clearBlockDrag();
+      }
+      return;
+    }
+
+    const stepperEl = stepperRef.current;
+    if (!stepperEl) return;
+
+    const rect = stepperEl.getBoundingClientRect();
+    const slotW = Math.max(1, rect.width / 3);
+    const relX = clientX - rect.left;
+    const curOrder = blockOrderRef.current;
+    const curIdx = curOrder.indexOf(meta.phase);
+
+    if (curIdx !== -1) {
+      // 12px hysteresis deadband prevents boundary jitter / flip-flopping on mobile touchscreens
+      const deadband = 12;
+      let targetIdx = curIdx;
+      if (curIdx > 0 && relX < curIdx * slotW - deadband) {
+        targetIdx = Math.max(0, Math.floor(relX / slotW));
+      } else if (curIdx < 2 && relX > (curIdx + 1) * slotW + deadband) {
+        targetIdx = Math.min(2, Math.floor(relX / slotW));
+      }
+
+      if (targetIdx !== curIdx) {
+        const nextOrder = [...curOrder];
+        const [moved] = nextOrder.splice(curIdx, 1);
+        nextOrder.splice(targetIdx, 0, moved);
+        // Sync ref immediately so rapid touch frames never read stale order
+        blockOrderRef.current = nextOrder;
+        onSetBlockOrder(nextOrder);
+        meta.originCenterX = rect.left + (targetIdx + 0.5) * slotW;
+        if ('vibrate' in navigator) {
+          try {
+            navigator.vibrate(12);
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
+
+    const offset = Math.max(-44, Math.min(44, clientX - meta.originCenterX));
+    setDragOffsetX(offset);
   };
 
   const handleBlockPointerDown = (
@@ -1393,8 +1462,9 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       ? rect.left + (slotIndex + 0.5) * (rect.width / 3)
       : e.clientX;
 
+    const pid = e.pointerId;
     dragMetaRef.current = {
-      pointerId: e.pointerId,
+      pointerId: pid,
       phase,
       startX: e.clientX,
       startY: e.clientY,
@@ -1402,18 +1472,57 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       active: false,
     };
 
+    // Track drag globally on window so finger drift outside the 46px bar never drops events or gets stuck
+    const onWinPointerMove = (ev: PointerEvent) => {
+      const m = dragMetaRef.current;
+      if (!m || m.pointerId !== ev.pointerId) return;
+      if (m.active && ev.cancelable) ev.preventDefault();
+      updateDragPosition(ev.clientX, ev.clientY);
+    };
+    const onWinTouchMove = (ev: TouchEvent) => {
+      const m = dragMetaRef.current;
+      if (!m || !m.active) return;
+      if (ev.cancelable) ev.preventDefault();
+      const t = ev.touches[0];
+      if (t) updateDragPosition(t.clientX, t.clientY);
+    };
+    const onWinEnd = (ev: PointerEvent) => {
+      const m = dragMetaRef.current;
+      if (!m || m.pointerId !== ev.pointerId) return;
+      clearBlockDrag();
+    };
+    const onWinTouchEnd = () => {
+      if (dragMetaRef.current) clearBlockDrag();
+    };
+    const onWinBlur = () => {
+      if (dragMetaRef.current) clearBlockDrag();
+    };
+
+    window.addEventListener('pointermove', onWinPointerMove, { passive: false });
+    window.addEventListener('pointerup', onWinEnd);
+    window.addEventListener('pointercancel', onWinEnd);
+    window.addEventListener('touchmove', onWinTouchMove, { passive: false });
+    window.addEventListener('touchend', onWinTouchEnd);
+    window.addEventListener('touchcancel', onWinTouchEnd);
+    window.addEventListener('blur', onWinBlur);
+
+    dragListenersCleanupRef.current = () => {
+      window.removeEventListener('pointermove', onWinPointerMove);
+      window.removeEventListener('pointerup', onWinEnd);
+      window.removeEventListener('pointercancel', onWinEnd);
+      window.removeEventListener('touchmove', onWinTouchMove);
+      window.removeEventListener('touchend', onWinTouchEnd);
+      window.removeEventListener('touchcancel', onWinTouchEnd);
+      window.removeEventListener('blur', onWinBlur);
+    };
+
     holdTimerRef.current = window.setTimeout(() => {
       const current = dragMetaRef.current;
-      if (!current) return;
+      if (!current || current.pointerId !== pid) return;
       current.active = true;
       suppressNextClickRef.current = true;
       setDraggingPhase(current.phase);
       setDragOffsetX(0);
-      try {
-        stepperRef.current?.setPointerCapture?.(current.pointerId);
-      } catch {
-        // ignore pointer capture error
-      }
       if ('vibrate' in navigator) {
         try {
           navigator.vibrate(25);
@@ -1421,55 +1530,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           // ignore
         }
       }
-    }, 260);
-  };
-
-  const handleStepperPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const meta = dragMetaRef.current;
-    if (!meta || meta.pointerId !== e.pointerId) return;
-
-    if (!meta.active) {
-      // Cancel press-and-hold if finger moves noticeably before hold triggers (user is scrolling)
-      const dist = Math.hypot(e.clientX - meta.startX, e.clientY - meta.startY);
-      if (dist > 12) {
-        clearBlockDrag();
-      }
-      return;
-    }
-
-    if (e.cancelable) e.preventDefault();
-    const stepperEl = stepperRef.current;
-    if (!stepperEl) return;
-
-    const rect = stepperEl.getBoundingClientRect();
-    const relX = e.clientX - rect.left;
-    const targetIdx = Math.max(0, Math.min(2, Math.floor((relX / Math.max(1, rect.width)) * 3)));
-    const curOrder = blockOrderRef.current;
-    const curIdx = curOrder.indexOf(meta.phase);
-
-    if (curIdx !== -1 && targetIdx !== curIdx) {
-      const nextOrder = [...curOrder];
-      const [moved] = nextOrder.splice(curIdx, 1);
-      nextOrder.splice(targetIdx, 0, moved);
-      onSetBlockOrder(nextOrder);
-      meta.originCenterX = rect.left + (targetIdx + 0.5) * (rect.width / 3);
-      if ('vibrate' in navigator) {
-        try {
-          navigator.vibrate(12);
-        } catch {
-          // ignore
-        }
-      }
-    }
-
-    const offset = Math.max(-56, Math.min(56, e.clientX - meta.originCenterX));
-    setDragOffsetX(offset);
-  };
-
-  const handleStepperPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const meta = dragMetaRef.current;
-    if (!meta || meta.pointerId !== e.pointerId) return;
-    clearBlockDrag();
+    }, 240);
   };
 
   const handleBlockClick = (phase: BlockPhase) => {
@@ -1567,9 +1628,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           className={`block-stepper ${draggingPhase ? 'is-dragging' : ''}`}
           role="tablist"
           aria-label="Select or hold and drag to reorder workout blocks"
-          onPointerMove={handleStepperPointerMove}
-          onPointerUp={handleStepperPointerUp}
-          onPointerCancel={handleStepperPointerUp}
         >
           {blockOrder.map((phase, idx) => {
             const stepNum = (idx + 1) as 1 | 2 | 3;

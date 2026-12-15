@@ -4545,18 +4545,24 @@ img {
 }
 
 /* Press-and-Hold Block Reorder Polish */
+.block-stepper {
+  touch-action: pan-y;
+}
+
 .block-stepper.is-dragging {
   touch-action: none;
 }
 
 .block-pill {
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
-.block-pill.is-dragging {
+.block-pill.is-dragging,
+.block-pill.is-dragging:active {
   z-index: 6;
   cursor: grabbing;
   background: var(--bg-elevated);
