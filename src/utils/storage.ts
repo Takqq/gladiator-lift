@@ -1,7 +1,42 @@
-import { AppState, BlockPhase, Profile, SetEntry, TrainingLevel } from '../types';
+import { AppState, BlockPhase, Profile, SetEntry, TrainingLevel, WorkoutSession } from '../types';
 
 const STORAGE_KEY = 'gladiator_lift_state_v1';
 const DRAFT_KEY_PREFIX = 'gladiator_lift_active_draft_v1_';
+
+const DEPRECATED_EXERCISE_ID_MAP: Record<string, string> = {
+  'shoulder-dislocates': 'chest-stretch',
+};
+
+function mapExerciseId(id: string): string {
+  return DEPRECATED_EXERCISE_ID_MAP[id] ?? id;
+}
+
+function migrateDraftExercises(list: DraftExercise[]): DraftExercise[] {
+  const seen = new Set<string>();
+  const out: DraftExercise[] = [];
+  for (const item of list) {
+    const mappedId = mapExerciseId(item.exerciseId);
+    if (seen.has(mappedId)) continue;
+    seen.add(mappedId);
+    out.push(mappedId === item.exerciseId ? item : { ...item, exerciseId: mappedId });
+  }
+  return out;
+}
+
+function migrateSessions(sessions: WorkoutSession[]): WorkoutSession[] {
+  return sessions.map((s) => {
+    if (!Array.isArray(s.exercises)) return s;
+    const hasDeprecated = s.exercises.some((ex) => ex.exerciseId in DEPRECATED_EXERCISE_ID_MAP);
+    if (!hasDeprecated) return s;
+    return {
+      ...s,
+      exercises: s.exercises.map((ex) => ({
+        ...ex,
+        exerciseId: mapExerciseId(ex.exerciseId),
+      })),
+    };
+  });
+}
 
 export type BlockDraftKey = 'mobility' | 'dayA' | 'dayB' | 'cardio';
 
@@ -89,9 +124,16 @@ export function loadWorkoutDraft(profileId: string): PersistedWorkoutDraft | nul
     const collapsedIds: Record<string, boolean> = {};
     if (rawCollapsed && typeof rawCollapsed === 'object') {
       for (const [k, v] of Object.entries(rawCollapsed)) {
-        if (v === true) collapsedIds[k] = true;
+        if (v === true) collapsedIds[mapExerciseId(k)] = true;
       }
     }
+
+    const migratedBlocks: Record<BlockDraftKey, DraftExercise[]> = {
+      mobility: migrateDraftExercises(parsed.blocks.mobility),
+      dayA: migrateDraftExercises(parsed.blocks.dayA),
+      dayB: migrateDraftExercises(parsed.blocks.dayB),
+      cardio: migrateDraftExercises(parsed.blocks.cardio),
+    };
 
     return {
       draftVersion: parsed.draftVersion ?? 2,
@@ -105,7 +147,7 @@ export function loadWorkoutDraft(profileId: string): PersistedWorkoutDraft | nul
           ? parsed.activeBlock
           : 'dayA',
       strengthDay: parsed.strengthDay === 'dayB' ? 'dayB' : 'dayA',
-      blocks: parsed.blocks,
+      blocks: migratedBlocks,
       clockBaseSec: typeof parsed.clockBaseSec === 'number' && parsed.clockBaseSec >= 0 ? parsed.clockBaseSec : 0,
       clockStartedAtMs: typeof parsed.clockStartedAtMs === 'number' ? parsed.clockStartedAtMs : null,
       restEndsAtMs: typeof parsed.restEndsAtMs === 'number' ? parsed.restEndsAtMs : null,
@@ -171,7 +213,7 @@ export function loadAppState(): AppState {
           ? parsed.activeProfileId
           : migratedProfiles[0].id,
       profiles: migratedProfiles,
-      sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+      sessions: Array.isArray(parsed.sessions) ? migrateSessions(parsed.sessions) : [],
     };
   } catch {
     return createInitialState();
@@ -221,7 +263,7 @@ export function parseImportedState(raw: string): AppState | null {
         ? candidate.activeProfileId
         : normalizedProfiles[0].id,
       profiles: normalizedProfiles,
-      sessions: candidate.sessions,
+      sessions: migrateSessions(candidate.sessions),
     };
   } catch {
     return null;

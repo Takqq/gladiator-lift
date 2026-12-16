@@ -126,10 +126,6 @@ export const EXERCISE_MUSCLES: Record<string, ExerciseMuscleProfile> = {
     primary: ['traps-upper-back', 'chest'],
     secondary: ['front-delts', 'lower-back'],
   },
-  'shoulder-dislocates': {
-    primary: ['front-delts', 'chest', 'rear-delts'],
-    secondary: ['traps-upper-back'],
-  },
   'scap-shrugs-warmup': {
     primary: ['traps-upper-back', 'lats'],
     secondary: ['forearms', 'rear-delts'],
