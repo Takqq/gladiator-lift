@@ -16,6 +16,7 @@ import {
   computeSessionVolumeLbs,
   displayToLbs,
   formatImprovementDelta,
+  formatSetEntryPerformance,
   formatSetPerformance,
   formatWeight,
   getExerciseHistory,
@@ -396,7 +397,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                                       <span key={s.id} className="set-chip">
                                         S{idx + 1}:{' '}
                                         {ex
-                                          ? formatSetPerformance(ex, s.weight, s.reps, profile.unit, s.speedMph)
+                                          ? formatSetEntryPerformance(ex, s, profile.unit)
                                           : `${s.reps}`}
                                       </span>
                                     ))}

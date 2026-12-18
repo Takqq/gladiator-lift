@@ -99,6 +99,7 @@ export const EXERCISES: Exercise[] = [
     scoringType: 'timed_hold',
     durationUnit: 'sec',
     isPerSide: true,
+    trackSides: true,
     standards: { male: STRETCH_HOLD_STD, female: STRETCH_HOLD_STD },
   },
   {
@@ -123,6 +124,7 @@ export const EXERCISES: Exercise[] = [
     scoringType: 'timed_hold',
     durationUnit: 'sec',
     isPerSide: true,
+    trackSides: true,
     standards: { male: STRETCH_HOLD_STD, female: STRETCH_HOLD_STD },
   },
   {
@@ -219,6 +221,7 @@ export const EXERCISES: Exercise[] = [
     scoringType: 'timed_hold',
     durationUnit: 'sec',
     isPerSide: true,
+    trackSides: true,
     standards: { male: STRETCH_HOLD_STD, female: STRETCH_HOLD_STD },
   },
   {
@@ -311,6 +314,7 @@ export const EXERCISES: Exercise[] = [
     ],
     scoringType: 'reps_only',
     isPerSide: true,
+    trackSides: true,
     standards: {
       male: { combatant: 5, challenger: 8, rival: 11, duelist: 14, elite: 17, gladiator: 20, r1Gladiator: 25 },
       female: { combatant: 5, challenger: 8, rival: 11, duelist: 14, elite: 17, gladiator: 20, r1Gladiator: 25 },
@@ -337,6 +341,7 @@ export const EXERCISES: Exercise[] = [
     ],
     scoringType: 'reps_only',
     isPerSide: true,
+    trackSides: true,
     standards: {
       male: { combatant: 6, challenger: 9, rival: 12, duelist: 15, elite: 18, gladiator: 22, r1Gladiator: 28 },
       female: { combatant: 6, challenger: 9, rival: 12, duelist: 15, elite: 18, gladiator: 22, r1Gladiator: 28 },
@@ -388,6 +393,7 @@ export const EXERCISES: Exercise[] = [
     ],
     scoringType: 'reps_only',
     isPerSide: true,
+    trackSides: true,
     standards: {
       male: { combatant: 5, challenger: 8, rival: 11, duelist: 14, elite: 17, gladiator: 20, r1Gladiator: 24 },
       female: { combatant: 5, challenger: 8, rival: 11, duelist: 14, elite: 17, gladiator: 20, r1Gladiator: 24 },
@@ -462,6 +468,7 @@ export const EXERCISES: Exercise[] = [
     ],
     scoringType: 'reps_only',
     isPerSide: true,
+    trackSides: true,
     standards: { male: WARMUP_REPS_STD, female: WARMUP_REPS_STD },
   },
   {
@@ -614,6 +621,7 @@ export const EXERCISES: Exercise[] = [
     ],
     scoringType: 'weighted',
     isPerSide: true,
+    trackSides: true,
     standards: {
       male: { combatant: 0.25, challenger: 0.36, rival: 0.46, duelist: 0.56, elite: 0.64, gladiator: 0.72, r1Gladiator: 0.85 },
       female: { combatant: 0.16, challenger: 0.24, rival: 0.32, duelist: 0.40, elite: 0.46, gladiator: 0.52, r1Gladiator: 0.62 },
@@ -938,6 +946,7 @@ export const EXERCISES: Exercise[] = [
     ],
     scoringType: 'weighted',
     isPerSide: true,
+    trackSides: true,
     beginnerAltId: 'goblet-split-squat',
     standards: {
       male: { combatant: 0.25, challenger: 0.45, rival: 0.65, duelist: 0.85, elite: 1.02, gladiator: 1.18, r1Gladiator: 1.40 },
@@ -965,6 +974,7 @@ export const EXERCISES: Exercise[] = [
     ],
     scoringType: 'weighted',
     isPerSide: true,
+    trackSides: true,
     isBeginnerVariation: true,
     rxUpgradeId: 'bulgarian-split-squat',
     standards: {
@@ -1044,6 +1054,7 @@ export const EXERCISES: Exercise[] = [
     scoringType: 'timed_hold',
     durationUnit: 'sec',
     isPerSide: true,
+    trackSides: true,
     standards: { male: TWIST_HOLD_STD, female: TWIST_HOLD_STD },
   },
   {
@@ -1115,6 +1126,7 @@ export const EXERCISES: Exercise[] = [
     ],
     scoringType: 'reps_only',
     isPerSide: true,
+    trackSides: true,
     standards: {
       male: { combatant: 8, challenger: 12, rival: 15, duelist: 18, elite: 22, gladiator: 26, r1Gladiator: 32 },
       female: { combatant: 8, challenger: 12, rival: 15, duelist: 18, elite: 22, gladiator: 26, r1Gladiator: 32 },
@@ -1478,6 +1490,7 @@ export const EXERCISES: Exercise[] = [
     scoringType: 'timed_hold',
     durationUnit: 'sec',
     isPerSide: true,
+    trackSides: true,
     standards: { male: SHORT_ISO_STD, female: SHORT_ISO_STD },
   },
   {
@@ -1526,6 +1539,7 @@ export const EXERCISES: Exercise[] = [
     ],
     scoringType: 'reps_only',
     isPerSide: true,
+    trackSides: true,
     standards: {
       male: { combatant: 8, challenger: 12, rival: 16, duelist: 20, elite: 25, gladiator: 30, r1Gladiator: 36 },
       female: { combatant: 8, challenger: 12, rival: 16, duelist: 20, elite: 25, gladiator: 30, r1Gladiator: 36 },
@@ -1577,6 +1591,7 @@ export const EXERCISES: Exercise[] = [
     ],
     scoringType: 'reps_only',
     isPerSide: true,
+    trackSides: true,
     standards: {
       male: { combatant: 8, challenger: 13, rival: 18, duelist: 23, elite: 28, gladiator: 33, r1Gladiator: 40 },
       female: { combatant: 8, challenger: 13, rival: 18, duelist: 23, elite: 28, gladiator: 33, r1Gladiator: 40 },
@@ -1628,6 +1643,7 @@ export const EXERCISES: Exercise[] = [
     ],
     scoringType: 'weighted',
     isPerSide: true,
+    trackSides: true,
     standards: {
       male: { combatant: 0.12, challenger: 0.20, rival: 0.28, duelist: 0.36, elite: 0.44, gladiator: 0.52, r1Gladiator: 0.64 },
       female: { combatant: 0.09, challenger: 0.15, rival: 0.22, duelist: 0.28, elite: 0.34, gladiator: 0.40, r1Gladiator: 0.50 },
@@ -1787,6 +1803,7 @@ export const EXERCISES: Exercise[] = [
     scoringType: 'timed_hold',
     durationUnit: 'sec',
     isPerSide: true,
+    trackSides: true,
     standards: {
       male: { combatant: 25, challenger: 40, rival: 55, duelist: 75, elite: 95, gladiator: 120, r1Gladiator: 150 },
       female: { combatant: 20, challenger: 35, rival: 50, duelist: 65, elite: 85, gladiator: 105, r1Gladiator: 135 },
@@ -1814,6 +1831,7 @@ export const EXERCISES: Exercise[] = [
     scoringType: 'timed_hold',
     durationUnit: 'sec',
     isPerSide: true,
+    trackSides: true,
     standards: {
       male: { combatant: 20, challenger: 35, rival: 50, duelist: 65, elite: 85, gladiator: 105, r1Gladiator: 135 },
       female: { combatant: 15, challenger: 30, rival: 45, duelist: 60, elite: 75, gladiator: 95, r1Gladiator: 120 },

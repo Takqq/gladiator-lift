@@ -89,6 +89,7 @@ interface ActiveSetTimer {
   blockKey: BlockDraftKey;
   exIndex: number;
   setIndex: number;
+  side?: 'left' | 'right';
   exerciseId: string;
   exerciseName: string;
   mode: 'countdown' | 'stopwatch';
@@ -99,6 +100,83 @@ interface ActiveSetTimer {
   pausedAtMs: number | null;
   pausedAccumMs: number;
   restSec: number;
+}
+
+interface PendingSwitchTimer {
+  blockKey: BlockDraftKey;
+  exIndex: number;
+  setIndex: number;
+  exerciseId: string;
+  exerciseName: string;
+  nextSide: 'left' | 'right';
+  mode: 'countdown' | 'stopwatch';
+  unit: 'sec' | 'min';
+  targetSec: number;
+  prepSec: number;
+  restSec: number;
+}
+
+function getSideValues(set: SetEntry) {
+  return {
+    leftDone: set.leftDone ?? set.completed,
+    rightDone: set.rightDone ?? set.completed,
+    leftWeight: set.leftWeight ?? set.weight,
+    rightWeight: set.rightWeight ?? set.weight,
+    leftReps: set.leftReps ?? set.reps,
+    rightReps: set.rightReps ?? set.reps,
+  };
+}
+
+function applySidePatch(
+  set: SetEntry,
+  side: 'left' | 'right',
+  patch: { weight?: number; reps?: number; done?: boolean }
+): SetEntry {
+  const cur = getSideValues(set);
+  let nextLDone = cur.leftDone;
+  let nextRDone = cur.rightDone;
+  let nextLW = cur.leftWeight;
+  let nextRW = cur.rightWeight;
+  let nextLR = cur.leftReps;
+  let nextRR = cur.rightReps;
+
+  if (side === 'left') {
+    if (patch.done !== undefined) nextLDone = patch.done;
+    if (patch.weight !== undefined) {
+      if (!cur.rightDone && cur.rightWeight === cur.leftWeight) {
+        nextRW = patch.weight;
+      }
+      nextLW = patch.weight;
+    }
+    if (patch.reps !== undefined) {
+      if (!cur.rightDone && cur.rightReps === cur.leftReps) {
+        nextRR = patch.reps;
+      }
+      nextLR = patch.reps;
+    }
+  } else {
+    if (patch.done !== undefined) nextRDone = patch.done;
+    if (patch.weight !== undefined) nextRW = patch.weight;
+    if (patch.reps !== undefined) nextRR = patch.reps;
+  }
+
+  const completed = Boolean(nextLDone && nextRDone);
+  const weight =
+    nextLW > 0 && nextRW > 0 ? Math.min(nextLW, nextRW) : Math.max(nextLW, nextRW);
+  const reps = nextLR > 0 && nextRR > 0 ? Math.min(nextLR, nextRR) : Math.max(nextLR, nextRR);
+
+  return {
+    ...set,
+    weight,
+    reps,
+    completed,
+    leftDone: nextLDone,
+    rightDone: nextRDone,
+    leftWeight: nextLW,
+    rightWeight: nextRW,
+    leftReps: nextLR,
+    rightReps: nextRR,
+  };
 }
 
 function getTimedConfig(ex: Exercise): TimedConfig | null {
@@ -463,6 +541,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   // Hands-free Active Set Timer (for Stretches, Farmer's Carries & Cardio)
   const [activeSetTimer, setActiveSetTimer] = useState<ActiveSetTimer | null>(null);
+  const [pendingSwitchTimer, setPendingSwitchTimer] = useState<PendingSwitchTimer | null>(null);
   const lastCueKeyRef = useRef<string>('');
 
   const [statusError, setStatusError] = useState<string>('');
@@ -598,17 +677,30 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     exIdx: number,
     ex: Exercise,
     timed: TimedConfig,
-    modeOverride?: 'countdown' | 'stopwatch'
+    modeOverride?: 'countdown' | 'stopwatch',
+    explicitSetIdx?: number,
+    explicitSide?: 'left' | 'right'
   ) => {
     unlockAudio();
+    setPendingSwitchTimer(null);
     const blockList = workoutDraft.blocks[workoutDraft.activeBlock];
     const draft = blockList[exIdx];
     if (!draft) return;
 
     // Pick first unchecked set (or Set 1 if all are already checked)
     const firstOpen = draft.sets.findIndex((s) => !s.completed);
-    const setIdx = firstOpen >= 0 ? firstOpen : 0;
-    const targetVal = draft.sets[setIdx]?.reps || (timed.unit === 'min' ? 15 : 30);
+    const setIdx = explicitSetIdx ?? (firstOpen >= 0 ? firstOpen : 0);
+    const targetSet = draft.sets[setIdx];
+
+    let side: 'left' | 'right' | undefined;
+    let targetVal = targetSet?.reps || (timed.unit === 'min' ? 15 : 30);
+    if (ex.trackSides && targetSet) {
+      const sv = getSideValues(targetSet);
+      side = explicitSide ?? (!sv.leftDone ? 'left' : !sv.rightDone ? 'right' : 'left');
+      targetVal =
+        (side === 'left' ? sv.leftReps : sv.rightReps) || (timed.unit === 'min' ? 15 : 30);
+    }
+
     const targetSec = timed.unit === 'min' ? targetVal * 60 : targetVal;
     const now = Date.now();
     const chosenMode = modeOverride ?? timed.defaultMode;
@@ -628,6 +720,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       blockKey: workoutDraft.activeBlock,
       exIndex: exIdx,
       setIndex: setIdx,
+      side,
       exerciseId: ex.id,
       exerciseName: ex.shortName,
       mode: chosenMode,
@@ -640,13 +733,56 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       restSec: ex.restSec,
     });
 
+    const sideCuePrefix = side ? `${side === 'left' ? 'Left' : 'Right'} side. ` : '';
     if (timed.prepSec > 0) {
       playTimerPip(false);
-      if (voiceEnabled) speakTimerCue(`Get ready. ${timed.prepSec}`);
+      if (voiceEnabled) speakTimerCue(`${sideCuePrefix}Get ready. ${timed.prepSec}`);
       lastCueKeyRef.current = `prep-${timed.prepSec}`;
     } else {
       playTimerGoTone();
-      if (voiceEnabled) speakTimerCue('Go');
+      if (voiceEnabled) speakTimerCue(`${sideCuePrefix}Go`);
+      lastCueKeyRef.current = 'go';
+    }
+  };
+
+  const launchPendingSwitchSide = () => {
+    const pending = pendingSwitchTimer;
+    if (!pending) return;
+    unlockAudio();
+    const now = Date.now();
+    lastCueKeyRef.current = '';
+    setNowMs(now);
+    setPendingSwitchTimer(null);
+    setWorkoutDraft((prev) => ({
+      ...prev,
+      clockStartedAtMs: prev.clockStartedAtMs ?? now,
+      restEndsAtMs: null,
+      updatedAtMs: now,
+    }));
+    setActiveSetTimer({
+      blockKey: pending.blockKey,
+      exIndex: pending.exIndex,
+      setIndex: pending.setIndex,
+      side: pending.nextSide,
+      exerciseId: pending.exerciseId,
+      exerciseName: pending.exerciseName,
+      mode: pending.mode,
+      unit: pending.unit,
+      targetSec: pending.targetSec,
+      prepSec: pending.prepSec,
+      startedAtMs: now,
+      pausedAtMs: null,
+      pausedAccumMs: 0,
+      restSec: pending.restSec,
+    });
+    const sideLabel = pending.nextSide === 'left' ? 'Left' : 'Right';
+    if (pending.prepSec > 0) {
+      playTimerPip(false);
+      if (voiceEnabled) speakTimerCue(`${sideLabel} side. Get ready. ${pending.prepSec}`);
+      lastCueKeyRef.current = `prep-${pending.prepSec}`;
+    } else {
+      playTimerGoTone();
+      if (voiceEnabled) speakTimerCue(`${sideLabel} side. Go`);
       lastCueKeyRef.current = 'go';
     }
   };
@@ -664,16 +800,27 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     const targetDraft = blockList?.[timer.exIndex];
     const targetSet = targetDraft?.sets[timer.setIndex];
 
-    // Write exact duration into that set & mark complete
+    const isSideTracked = Boolean(ex?.trackSides && timer.side && targetSet);
+    const updatedSetPreview =
+      isSideTracked && targetSet && timer.side
+        ? applySidePatch(targetSet, timer.side, { reps: loggedValue, done: true })
+        : null;
+    const setFullyDone = isSideTracked ? Boolean(updatedSetPreview?.completed) : true;
+
+    // Write exact duration into that set (or side) & trigger rest ONLY when full set is complete
     setWorkoutDraft((prev) => {
       const list = prev.blocks[timer.blockKey];
       const nextList = list.map((item, ei) => {
         if (ei !== timer.exIndex) return item;
         return {
           ...item,
-          sets: item.sets.map((s, si) =>
-            si === timer.setIndex ? { ...s, reps: loggedValue, completed: true } : s
-          ),
+          sets: item.sets.map((s, si) => {
+            if (si !== timer.setIndex) return s;
+            if (ex?.trackSides && timer.side) {
+              return applySidePatch(s, timer.side, { reps: loggedValue, done: true });
+            }
+            return { ...s, reps: loggedValue, completed: true };
+          }),
         };
       });
 
@@ -684,12 +831,47 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           [timer.blockKey]: nextList,
         },
         clockStartedAtMs: prev.clockStartedAtMs ?? now,
-        restEndsAtMs: timer.restSec > 0 ? now + timer.restSec * 1000 : prev.restEndsAtMs,
+        restEndsAtMs:
+          setFullyDone && timer.restSec > 0 ? now + timer.restSec * 1000 : prev.restEndsAtMs,
         updatedAtMs: now,
       };
     });
 
-    if (targetDraft) {
+    if (isSideTracked && !setFullyDone && timer.side && updatedSetPreview) {
+      const nextSide: 'left' | 'right' = timer.side === 'left' ? 'right' : 'left';
+      const sv = getSideValues(updatedSetPreview);
+      const nextVal = nextSide === 'left' ? sv.leftReps : sv.rightReps;
+      const nextTargetSec =
+        timer.unit === 'min'
+          ? Math.max(1, nextVal) * 60
+          : Math.max(1, nextVal || timer.targetSec);
+
+      setPendingSwitchTimer({
+        blockKey: timer.blockKey,
+        exIndex: timer.exIndex,
+        setIndex: timer.setIndex,
+        exerciseId: timer.exerciseId,
+        exerciseName: timer.exerciseName,
+        nextSide,
+        mode: timer.mode,
+        unit: timer.unit,
+        targetSec: nextTargetSec,
+        prepSec: timer.prepSec,
+        restSec: timer.restSec,
+      });
+
+      playTimerDoneChime();
+      if (voiceEnabled) {
+        const doneLabel = timer.side === 'left' ? 'Left' : 'Right';
+        const nextLabel = nextSide === 'left' ? 'left' : 'right';
+        speakTimerCue(`${doneLabel} side done. Switch to ${nextLabel} side.`);
+      }
+      return;
+    }
+
+    setPendingSwitchTimer(null);
+
+    if (targetDraft && setFullyDone) {
       const willAllBeDone = targetDraft.sets.every((s, si) =>
         si === timer.setIndex ? true : s.completed
       );
@@ -702,22 +884,26 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       playTimerDoneChime();
       if (voiceEnabled) {
         const spokenUnit = timer.unit === 'min' ? `${loggedValue} minutes` : `${loggedValue} seconds`;
-        speakTimerCue(`${spokenUnit}. Done!`);
+        speakTimerCue(
+          isSideTracked ? `Set ${timer.setIndex + 1} complete!` : `${spokenUnit}. Done!`
+        );
       }
     } else {
       playTimerMilestoneChime();
       if (voiceEnabled) {
         const spokenUnit = timer.unit === 'min' ? `${loggedValue} minutes` : `${loggedValue} seconds`;
-        speakTimerCue(`Logged ${spokenUnit}`);
+        speakTimerCue(isSideTracked ? `Set ${timer.setIndex + 1} complete` : `Logged ${spokenUnit}`);
       }
     }
 
-    // Check Arena Rank-Up if this was a ranked timed exercise (Farmer's Carries!)
-    if (ex && targetSet && ex.scoringType !== 'completion') {
+    // Check Arena Rank-Up if this was a ranked timed exercise (Farmer's Carries, holds, stretches)
+    if (ex && targetSet && setFullyDone && ex.scoringType !== 'completion') {
+      const scoredWeight = updatedSetPreview ? updatedSetPreview.weight : targetSet.weight;
+      const scoredReps = updatedSetPreview ? updatedSetPreview.reps : loggedValue;
       const e1rm = computeSetE1RMLbs(
         ex,
-        targetSet.weight,
-        loggedValue,
+        scoredWeight,
+        scoredReps,
         profile.bodyweightLbs,
         targetSet.speedMph
       );
@@ -1025,6 +1211,105 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     setStatusError('');
   };
 
+  const updateSideSet = (
+    exIndex: number,
+    setIndex: number,
+    side: 'left' | 'right',
+    patch: { weight?: number; reps?: number; done?: boolean },
+    ex: Exercise
+  ) => {
+    const now = Date.now();
+    const targetDraft = draftExercises[exIndex];
+    const targetSet = targetDraft?.sets[setIndex];
+    if (!targetDraft || !targetSet) return;
+
+    const wasCompleted = targetSet.completed;
+    const updatedTarget = applySidePatch(targetSet, side, patch);
+    const justCompletedSet = !wasCompleted && updatedTarget.completed;
+
+    if (patch.done !== undefined) {
+      setNowMs(now);
+      if (justCompletedSet && ex.restSec > 0) {
+        unlockAudio();
+      }
+      if (pendingSwitchTimer?.exerciseId === ex.id && pendingSwitchTimer.setIndex === setIndex) {
+        setPendingSwitchTimer(null);
+      }
+    }
+
+    setWorkoutDraft((prev) => {
+      const list = prev.blocks[prev.activeBlock];
+      const nextBlockList = list.map((item, ei) => {
+        if (ei !== exIndex) return item;
+        const oldFirstWeight = item.sets[0] ? getSideValues(item.sets[0]).leftWeight : undefined;
+        const shouldCascadeWeight =
+          setIndex === 0 && side === 'left' && patch.weight !== undefined;
+
+        return {
+          ...item,
+          sets: item.sets.map((s, si) => {
+            if (si === setIndex) return applySidePatch(s, side, patch);
+            if (si > 0 && shouldCascadeWeight) {
+              const sv = getSideValues(s);
+              if (!sv.leftDone && !sv.rightDone && sv.leftWeight === oldFirstWeight && sv.rightWeight === oldFirstWeight) {
+                return {
+                  ...s,
+                  weight: patch.weight!,
+                  leftWeight: patch.weight!,
+                  rightWeight: patch.weight!,
+                };
+              }
+            }
+            return s;
+          }),
+        };
+      });
+
+      const startClock = patch.done === true && prev.clockStartedAtMs === null;
+      const nextRestEnd =
+        justCompletedSet && ex.restSec > 0 ? now + ex.restSec * 1000 : prev.restEndsAtMs;
+
+      return {
+        ...prev,
+        blocks: {
+          ...prev.blocks,
+          [prev.activeBlock]: nextBlockList,
+        },
+        clockStartedAtMs: startClock ? now : prev.clockStartedAtMs,
+        restEndsAtMs: nextRestEnd,
+        updatedAtMs: now,
+      };
+    });
+
+    if (justCompletedSet) {
+      const willAllBeDone = targetDraft.sets.every((s, si) =>
+        si === setIndex ? true : s.completed
+      );
+      if (willAllBeDone) {
+        scheduleAutoFold(targetDraft.exerciseId);
+      }
+
+      if (ex.scoringType !== 'completion') {
+        const e1rm = computeSetE1RMLbs(
+          ex,
+          updatedTarget.weight,
+          updatedTarget.reps,
+          profile.bodyweightLbs,
+          updatedTarget.speedMph
+        );
+        const newCR = computeExerciseCR(ex, e1rm, profile);
+        const prevBestCR = bests[ex.id]?.cr ?? 0;
+        const prevRank = getRankForCR(prevBestCR);
+        const newRank = getRankForCR(newCR);
+        if (newRank.tierIndex > prevRank.tierIndex) {
+          playLiftRankUpChime();
+          setLiftRankToast({ exerciseName: ex.shortName, rankId: newRank.id, cr: newCR });
+        }
+      }
+    }
+    setStatusError('');
+  };
+
   const moveExercise = (exIndex: number, dir: -1 | 1) => {
     const targetIdx = exIndex + dir;
     updateCurrentBlockExercises((prev) => {
@@ -1049,7 +1334,13 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               id: makeUid(),
               weight: last ? last.weight : 0,
               reps: last ? last.reps : 8,
+              ...(last?.leftWeight !== undefined ? { leftWeight: last.leftWeight } : {}),
+              ...(last?.rightWeight !== undefined ? { rightWeight: last.rightWeight } : {}),
+              ...(last?.leftReps !== undefined ? { leftReps: last.leftReps } : {}),
+              ...(last?.rightReps !== undefined ? { rightReps: last.rightReps } : {}),
               ...(last?.speedMph !== undefined ? { speedMph: last.speedMph } : {}),
+              leftDone: false,
+              rightDone: false,
               completed: false,
             },
           ],
@@ -1783,6 +2074,9 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               </span>
               <strong className="set-timer-name">
                 {activeSetTimer.exerciseName} · Set {activeSetTimer.setIndex + 1}
+                {activeSetTimer.side
+                  ? ` · ${activeSetTimer.side === 'left' ? 'Left' : 'Right'}`
+                  : ''}
               </strong>
             </div>
             <button
@@ -1869,8 +2163,48 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         </div>
       )}
 
+      {/* Switch-Sides Thumb-Zone Prompt (appears after finishing Left or Right on timed holds) */}
+      {!activeSetTimer && pendingSwitchTimer && (
+        <div className="set-timer-dock is-switch-side" role="status" aria-live="polite">
+          <div className="set-timer-top">
+            <div className="set-timer-title-wrap">
+              <span className="set-timer-phase">SWITCH SIDES</span>
+              <strong className="set-timer-name">
+                {pendingSwitchTimer.exerciseName} · Set {pendingSwitchTimer.setIndex + 1}
+              </strong>
+            </div>
+            <button
+              type="button"
+              className="btn-mini set-timer-cancel"
+              aria-label="Dismiss switch-side prompt"
+              onClick={() => setPendingSwitchTimer(null)}
+            >
+              ✕
+            </button>
+          </div>
+          <div className="switch-side-dock-body">
+            <p className="switch-side-dock-hint">
+              {pendingSwitchTimer.nextSide === 'right'
+                ? 'Left side logged! Get into position on your Right side to complete this set.'
+                : 'Right side logged! Get into position on your Left side to complete this set.'}
+            </p>
+            <button
+              type="button"
+              className="btn-primary switch-side-start-btn"
+              onClick={launchPendingSwitchSide}
+            >
+              ▶ Start {pendingSwitchTimer.nextSide === 'right' ? 'Right' : 'Left'} Side (
+              {pendingSwitchTimer.unit === 'min'
+                ? `${Math.max(1, Math.round(pendingSwitchTimer.targetSec / 60))}m`
+                : `${pendingSwitchTimer.targetSec}s`}
+              )
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Floating Thumb-Zone Rest Timer Dock (stays visible while scrolling down exercises) */}
-      {!activeSetTimer && (hasActiveRest || restRemaining > 0) && (
+      {!activeSetTimer && !pendingSwitchTimer && (hasActiveRest || restRemaining > 0) && (
         <div className="rest-dock" role="status" aria-live="polite">
           <div className="rest-info">
             <span className="rest-label">Rest</span>
@@ -2382,14 +2716,30 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 if (!timed) return null;
                 const firstOpen = draft.sets.findIndex((s) => !s.completed);
                 const nextSetIdx = firstOpen >= 0 ? firstOpen : 0;
-                const targetVal = draft.sets[nextSetIdx]?.reps || (timed.unit === 'min' ? 15 : 30);
+                const nextSet = draft.sets[nextSetIdx];
+                const nextSide: 'left' | 'right' | null =
+                  ex.trackSides && nextSet
+                    ? !(nextSet.leftDone ?? nextSet.completed)
+                      ? 'left'
+                      : !(nextSet.rightDone ?? nextSet.completed)
+                        ? 'right'
+                        : 'left'
+                    : null;
+                const targetVal =
+                  ex.trackSides && nextSet && nextSide
+                    ? (nextSide === 'left'
+                        ? getSideValues(nextSet).leftReps
+                        : getSideValues(nextSet).rightReps) || (timed.unit === 'min' ? 15 : 30)
+                    : nextSet?.reps || (timed.unit === 'min' ? 15 : 30);
                 const isRunningThis = activeSetTimer?.exerciseId === ex.id;
                 const isRunningCountdown = isRunningThis && activeSetTimer?.mode === 'countdown';
                 const isRunningStopwatch = isRunningThis && activeSetTimer?.mode === 'stopwatch';
                 const countdownLabel =
                   timed.unit === 'min'
                     ? `${targetVal}m Countdown`
-                    : `Set ${nextSetIdx + 1} · ${targetVal}s`;
+                    : nextSide
+                      ? `Set ${nextSetIdx + 1} · ${nextSide === 'left' ? 'Left' : 'Right'} (${targetVal}s)`
+                      : `Set ${nextSetIdx + 1} · ${targetVal}s`;
 
                 return (
                   <div className="timed-launch-row">
@@ -2469,7 +2819,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               <div className="sets-table">
                 {ex.scoringType !== 'treadmill_incline' && (
                   <div className="sets-header">
-                    <span>Set</span>
+                    <span>{ex.trackSides ? 'Side' : 'Set'}</span>
                     {!hideWeightCol && (
                       <span>
                         {ex.scoringType === 'bodyweight_plus'
@@ -2711,6 +3061,234 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                             </div>
                           </div>
                         </div>
+                      </div>
+                    );
+                  }
+
+                  if (ex.trackSides) {
+                    const sv = getSideValues(set);
+                    const sides: Array<{
+                      side: 'left' | 'right';
+                      badge: 'L' | 'R';
+                      label: 'Left' | 'Right';
+                      weight: number;
+                      reps: number;
+                      done: boolean;
+                    }> = [
+                      {
+                        side: 'left',
+                        badge: 'L',
+                        label: 'Left',
+                        weight: sv.leftWeight,
+                        reps: sv.leftReps,
+                        done: sv.leftDone,
+                      },
+                      {
+                        side: 'right',
+                        badge: 'R',
+                        label: 'Right',
+                        weight: sv.rightWeight,
+                        reps: sv.rightReps,
+                        done: sv.rightDone,
+                      },
+                    ];
+                    const pairStatusText = set.completed
+                      ? '✓ Complete'
+                      : sv.leftDone && !sv.rightDone
+                        ? 'Switch to Right →'
+                        : !sv.leftDone && sv.rightDone
+                          ? 'Switch to Left →'
+                          : 'Left + Right';
+
+                    return (
+                      <div
+                        key={set.id}
+                        className={`set-pair-group ${set.completed ? 'is-done' : ''} ${
+                          (sv.leftDone !== sv.rightDone) ? 'is-half-done' : ''
+                        }`}
+                      >
+                        <div className="set-pair-head">
+                          <span className="set-pair-title">Set {sIdx + 1}</span>
+                          <div className="set-pair-meta">
+                            {!isCompletionOnly && setCR > 0 && (
+                              <span
+                                className="set-cr-hint"
+                                style={{ color: setRank.accentColor }}
+                                title={`Projected ${setCR} CR (${setRank.name})`}
+                              >
+                                {setCR} CR
+                              </span>
+                            )}
+                            <span
+                              className={`set-pair-status ${
+                                set.completed
+                                  ? 'is-done'
+                                  : sv.leftDone !== sv.rightDone
+                                    ? 'is-switch'
+                                    : ''
+                              }`}
+                            >
+                              {pairStatusText}
+                            </span>
+                          </div>
+                        </div>
+
+                        {sides.map((sr) => {
+                          const sideDisplayW = lbsToDisplay(sr.weight, profile.unit);
+                          return (
+                            <div
+                              key={sr.side}
+                              className={`set-row set-row-side ${sr.done ? 'is-done' : ''}`}
+                            >
+                              <div className="set-num-cell">
+                                <span
+                                  className={`side-pill ${
+                                    sr.side === 'left' ? 'is-left' : 'is-right'
+                                  } ${sr.done ? 'is-done' : ''}`}
+                                  title={`${sr.label} side`}
+                                >
+                                  {sr.badge}
+                                </span>
+                              </div>
+
+                              {!hideWeightCol && (
+                                <div className="stepper-cell">
+                                  <button
+                                    type="button"
+                                    className="step-btn"
+                                    aria-label={`Decrease ${sr.label} weight`}
+                                    onClick={() =>
+                                      updateSideSet(
+                                        exIdx,
+                                        sIdx,
+                                        sr.side,
+                                        { weight: Math.max(0, sr.weight - stepLbs) },
+                                        ex
+                                      )
+                                    }
+                                  >
+                                    −
+                                  </button>
+                                  <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    min={0}
+                                    step={profile.unit === 'kg' ? 0.5 : isMicroDb ? 1 : 2.5}
+                                    className="num-input"
+                                    aria-label={`Set ${sIdx + 1} ${sr.label} weight in ${profile.unit}`}
+                                    value={sideDisplayW}
+                                    onChange={(e) => {
+                                      const parsed = parseFloat(e.target.value);
+                                      updateSideSet(
+                                        exIdx,
+                                        sIdx,
+                                        sr.side,
+                                        {
+                                          weight:
+                                            Number.isFinite(parsed) && parsed >= 0
+                                              ? displayToLbs(parsed, profile.unit)
+                                              : 0,
+                                        },
+                                        ex
+                                      );
+                                    }}
+                                  />
+                                  <button
+                                    type="button"
+                                    className="step-btn"
+                                    aria-label={`Increase ${sr.label} weight`}
+                                    onClick={() =>
+                                      updateSideSet(
+                                        exIdx,
+                                        sIdx,
+                                        sr.side,
+                                        { weight: sr.weight + stepLbs },
+                                        ex
+                                      )
+                                    }
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              )}
+
+                              <div className="stepper-cell">
+                                <button
+                                  type="button"
+                                  className="step-btn"
+                                  aria-label={`Decrease ${sr.label} reps or duration`}
+                                  onClick={() =>
+                                    updateSideSet(
+                                      exIdx,
+                                      sIdx,
+                                      sr.side,
+                                      { reps: Math.max(repStep, sr.reps - repStep) },
+                                      ex
+                                    )
+                                  }
+                                >
+                                  −
+                                </button>
+                                <input
+                                  type="number"
+                                  inputMode="numeric"
+                                  min={1}
+                                  className="num-input"
+                                  aria-label={`Set ${sIdx + 1} ${sr.label} reps or duration`}
+                                  value={sr.reps}
+                                  onChange={(e) => {
+                                    const parsed = parseInt(e.target.value, 10);
+                                    updateSideSet(
+                                      exIdx,
+                                      sIdx,
+                                      sr.side,
+                                      {
+                                        reps: Number.isFinite(parsed) && parsed > 0 ? parsed : 1,
+                                      },
+                                      ex
+                                    );
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  className="step-btn"
+                                  aria-label={`Increase ${sr.label} reps or duration`}
+                                  onClick={() =>
+                                    updateSideSet(
+                                      exIdx,
+                                      sIdx,
+                                      sr.side,
+                                      { reps: sr.reps + repStep },
+                                      ex
+                                    )
+                                  }
+                                >
+                                  +
+                                </button>
+                              </div>
+
+                              <div className="set-done-cell">
+                                <button
+                                  type="button"
+                                  className={`check-btn ${sr.done ? 'is-checked' : ''}`}
+                                  aria-pressed={sr.done}
+                                  aria-label={`Mark set ${sIdx + 1} ${sr.label} side complete`}
+                                  onClick={() =>
+                                    updateSideSet(
+                                      exIdx,
+                                      sIdx,
+                                      sr.side,
+                                      { done: !sr.done },
+                                      ex
+                                    )
+                                  }
+                                >
+                                  ✓
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     );
                   }

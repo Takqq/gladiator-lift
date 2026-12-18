@@ -68,6 +68,8 @@ export interface Exercise {
   scoringType: ScoringType;
   durationUnit?: 'sec' | 'min';
   isPerSide?: boolean;
+  /** True when user physically switches Left -> Right side to complete a single set */
+  trackSides?: boolean;
   isBeginnerVariation?: boolean;
   beginnerAltId?: string;
   rxUpgradeId?: string;
@@ -84,6 +86,13 @@ export interface SetEntry {
   speedMph?: number; // treadmill speed in mph for treadmill_incline
   completed: boolean;
   rpe?: number;
+  /** Optional unilateral L/R tracking for exercises where both sides form 1 complete set */
+  leftDone?: boolean;
+  rightDone?: boolean;
+  leftWeight?: number;
+  rightWeight?: number;
+  leftReps?: number;
+  rightReps?: number;
 }
 
 export interface LoggedExercise {

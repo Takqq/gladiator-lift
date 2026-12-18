@@ -65,6 +65,34 @@ export function formatSetPerformance(
   return `${formatWeight(weightLbs, unit)} × ${reps}`;
 }
 
+export function formatSetEntryPerformance(
+  exercise: Exercise,
+  set: SetEntry,
+  unit: WeightUnit
+): string {
+  if (
+    exercise.trackSides &&
+    (set.leftReps !== undefined ||
+      set.rightReps !== undefined ||
+      set.leftWeight !== undefined ||
+      set.rightWeight !== undefined ||
+      set.leftDone !== undefined ||
+      set.rightDone !== undefined)
+  ) {
+    const lW = set.leftWeight ?? set.weight;
+    const rW = set.rightWeight ?? set.weight;
+    const lR = set.leftReps ?? set.reps;
+    const rR = set.rightReps ?? set.reps;
+    if (lW === rW && lR === rR) {
+      return `${formatSetPerformance(exercise, lW, lR, unit, set.speedMph)} L+R`;
+    }
+    const leftStr = formatSetPerformance(exercise, lW, lR, unit, set.speedMph);
+    const rightStr = formatSetPerformance(exercise, rW, rR, unit, set.speedMph);
+    return `L ${leftStr} / R ${rightStr}`;
+  }
+  return formatSetPerformance(exercise, set.weight, set.reps, unit, set.speedMph);
+}
+
 /** Vertical feet climbed on an incline treadmill: speed(mph) * 5280 * (min/60) * (incline/100) */
 export function computeTreadmillVerticalFeet(
   inclinePct: number,
@@ -363,9 +391,23 @@ export function computeSessionVolumeLbs(
         const handMult = ex.isPerSide ? 2 : 1;
         vol += s.weight * handMult * Math.max(1, Math.round(s.reps / 5));
       } else if (ex.scoringType === 'weighted') {
-        vol += s.weight * s.reps * (ex.isPerSide ? 2 : 1);
+        if (ex.trackSides && (s.leftReps !== undefined || s.rightReps !== undefined)) {
+          const lW = s.leftWeight ?? s.weight;
+          const rW = s.rightWeight ?? s.weight;
+          const lR = s.leftReps ?? s.reps;
+          const rR = s.rightReps ?? s.reps;
+          vol += lW * lR + rW * rR;
+        } else {
+          vol += s.weight * s.reps * (ex.isPerSide ? 2 : 1);
+        }
       } else {
-        vol += bodyweightLbs * 0.35 * s.reps;
+        if (ex.trackSides && (s.leftReps !== undefined || s.rightReps !== undefined)) {
+          const lR = s.leftReps ?? s.reps;
+          const rR = s.rightReps ?? s.reps;
+          vol += bodyweightLbs * 0.35 * ((lR + rR) / 2);
+        } else {
+          vol += bodyweightLbs * 0.35 * s.reps;
+        }
       }
     }
   }
