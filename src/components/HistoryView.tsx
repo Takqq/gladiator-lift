@@ -297,13 +297,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                                 ex.scoringType === 'timed_hold' ||
                                 ex.category === 'mobility';
                               const repLabel =
-                                ex?.scoringType === 'timed_hold'
+                                ex?.scoringType === 'timed_hold' ||
+                                ex?.scoringType === 'machine_level_time'
                                   ? ex.durationUnit === 'min'
                                     ? 'min'
                                     : 'sec'
                                   : ex?.scoringType === 'timed_carry'
                                     ? 'sec'
                                     : 'reps';
+                              const isMachineLevel = ex?.scoringType === 'machine_level_time';
+                              const maxLvl = ex?.maxLevel ?? 7;
 
                               return (
                                 <div key={le.exerciseId} className="history-edit-block">
@@ -318,35 +321,53 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                                           <label className="edit-input-wrap">
                                             <input
                                               type="number"
-                                              inputMode="decimal"
-                                              min={0}
-                                              step="any"
+                                              inputMode={isMachineLevel ? 'numeric' : 'decimal'}
+                                              min={isMachineLevel ? 1 : 0}
+                                              max={isMachineLevel ? maxLvl : undefined}
+                                              step={isMachineLevel ? 1 : 'any'}
                                               className="history-edit-input"
-                                              value={lbsToDisplay(s.weight, profile.unit)}
+                                              value={
+                                                isMachineLevel
+                                                  ? Math.min(maxLvl, Math.max(1, Math.round(s.weight || 3)))
+                                                  : lbsToDisplay(s.weight, profile.unit)
+                                              }
                                               onChange={(e) => {
                                                 const v = parseFloat(e.target.value);
                                                 updateEditSet(exIdx, sIdx, {
-                                                  weight:
-                                                    Number.isFinite(v) && v >= 0
+                                                  weight: isMachineLevel
+                                                    ? Number.isFinite(v)
+                                                      ? Math.min(maxLvl, Math.max(1, Math.round(v)))
+                                                      : 1
+                                                    : Number.isFinite(v) && v >= 0
                                                       ? displayToLbs(v, profile.unit)
                                                       : 0,
                                                 });
                                               }}
                                             />
-                                            <span>{profile.unit}</span>
+                                            <span>{isMachineLevel ? 'lvl' : profile.unit}</span>
                                           </label>
                                         )}
                                         <label className="edit-input-wrap">
                                           <input
                                             type="number"
-                                            inputMode="numeric"
-                                            min={1}
+                                            inputMode={isMachineLevel ? 'decimal' : 'numeric'}
+                                            min={isMachineLevel ? 0.5 : 1}
+                                            step={isMachineLevel ? 0.5 : 1}
                                             className="history-edit-input"
                                             value={s.reps}
                                             onChange={(e) => {
-                                              const v = parseInt(e.target.value, 10);
+                                              const v = isMachineLevel
+                                                ? parseFloat(e.target.value)
+                                                : parseInt(e.target.value, 10);
                                               updateEditSet(exIdx, sIdx, {
-                                                reps: Number.isFinite(v) && v > 0 ? v : 1,
+                                                reps:
+                                                  Number.isFinite(v) && v > 0
+                                                    ? isMachineLevel
+                                                      ? Math.round(v * 10) / 10
+                                                      : v
+                                                    : isMachineLevel
+                                                      ? 0.5
+                                                      : 1,
                                               });
                                             }}
                                           />

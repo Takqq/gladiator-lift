@@ -186,7 +186,7 @@ function getTimedConfig(ex: Exercise): TimedConfig | null {
   if (/\b\d+\s*s\b/i.test(ex.defaultReps) || /^\d+s/i.test(ex.defaultReps)) {
     return { defaultMode: 'countdown', unit: 'sec', prepSec: 3 };
   }
-  if (/\b\d+\s*min\b/i.test(ex.defaultReps)) {
+  if (/\b\d+(?:\.\d+)?\s*min\b/i.test(ex.defaultReps) || ex.durationUnit === 'min') {
     return { defaultMode: 'countdown', unit: 'min', prepSec: 0 };
   }
   return null;
@@ -229,6 +229,9 @@ function getStarterWeightForProfile(ex: Exercise, profile: Profile): number {
   if (ex.scoringType === 'treadmill_incline') {
     return ex.id === 'backward-incline-walk' ? 15 : 12;
   }
+  if (ex.scoringType === 'machine_level_time') {
+    return isFemale || profile.trainingLevel === 'beginner' ? 3 : 5;
+  }
   if (ex.scoringType === 'bodyweight_minus') return isFemale ? 75 : 60;
   if (ex.scoringType !== 'weighted' && ex.scoringType !== 'timed_carry') return 0;
   if (ex.id === 'forearm-armor') return isFemale ? 5 : 10;
@@ -259,7 +262,7 @@ function buildDraftFromIds(
         .flatMap((s) => s.exercises)
         .find((le) => le.exerciseId === id);
 
-      const defaultRepNum = parseInt(ex.defaultReps, 10) || 10;
+      const defaultRepNum = parseFloat(ex.defaultReps) || 10;
       const defaultSpeed =
         ex.scoringType === 'treadmill_incline'
           ? ex.id === 'backward-incline-walk'
@@ -701,7 +704,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         (side === 'left' ? sv.leftReps : sv.rightReps) || (timed.unit === 'min' ? 15 : 30);
     }
 
-    const targetSec = timed.unit === 'min' ? targetVal * 60 : targetVal;
+    const targetSec = timed.unit === 'min' ? Math.round(targetVal * 60) : targetVal;
     const now = Date.now();
     const chosenMode = modeOverride ?? timed.defaultMode;
 
@@ -788,14 +791,18 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   };
 
   const completeTimedSet = (timer: ActiveSetTimer, loggedSec: number, autoCompleted: boolean) => {
+    const ex = EXERCISE_MAP[timer.exerciseId];
     const loggedValue =
-      timer.unit === 'min' ? Math.max(1, Math.round(loggedSec / 60)) : Math.max(1, loggedSec);
+      timer.unit === 'min'
+        ? ex?.scoringType === 'machine_level_time'
+          ? Math.max(0.5, Math.round((loggedSec / 60) * 2) / 2)
+          : Math.max(1, Math.round(loggedSec / 60))
+        : Math.max(1, loggedSec);
 
     const now = Date.now();
     setNowMs(now);
     setActiveSetTimer(null);
 
-    const ex = EXERCISE_MAP[timer.exerciseId];
     const blockList = workoutDraft.blocks[timer.blockKey];
     const targetDraft = blockList?.[timer.exIndex];
     const targetSet = targetDraft?.sets[timer.setIndex];
@@ -1391,7 +1398,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       .flatMap((s) => s.exercises)
       .find((le) => le.exerciseId === exerciseId);
 
-    const defaultRepNum = parseInt(ex.defaultReps, 10) || 10;
+    const defaultRepNum = parseFloat(ex.defaultReps) || 10;
     const initWeight = getStarterWeightForProfile(ex, profile);
     const defaultSpeed =
       ex.scoringType === 'treadmill_incline'
@@ -1496,7 +1503,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     const lastLogged = profileSessions
       .flatMap((s) => s.exercises)
       .find((le) => le.exerciseId === targetId);
-    const defaultRepNum = parseInt(targetEx.defaultReps, 10) || 10;
+    const defaultRepNum = parseFloat(targetEx.defaultReps) || 10;
 
     updateCurrentBlockExercises((prev) =>
       prev.map((item, idx) => {
@@ -2156,7 +2163,11 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               {setTimerState.inPrep
                 ? 'Log Target Now'
                 : activeSetTimer.unit === 'min'
-                  ? `Stop & Log ${Math.max(1, Math.round(setTimerState.workElapsedSec / 60))}m`
+                  ? `Stop & Log ${
+                      EXERCISE_MAP[activeSetTimer.exerciseId]?.scoringType === 'machine_level_time'
+                        ? Math.max(0.5, Math.round((setTimerState.workElapsedSec / 60) * 2) / 2)
+                        : Math.max(1, Math.round(setTimerState.workElapsedSec / 60))
+                    }m`
                   : `Stop & Log ${Math.max(1, setTimerState.workElapsedSec)}s`}
             </button>
           </div>
@@ -2548,8 +2559,13 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           const isCompletionOnly = ex.scoringType === 'completion';
           const hideWeightCol =
             isCompletionOnly || ex.scoringType === 'timed_hold' || ex.category === 'mobility';
-          const repStep =
-            ex.scoringType === 'timed_hold' && ex.durationUnit === 'sec' ? 5 : 1;
+          const isMachineLevel = ex.scoringType === 'machine_level_time';
+          const maxLevel = ex.maxLevel ?? 7;
+          const repStep = isMachineLevel
+            ? 0.5
+            : ex.scoringType === 'timed_hold' && ex.durationUnit === 'sec'
+              ? 5
+              : 1;
           const recentHist = getExerciseHistory(sessions, profile, ex.id);
           const lastEntry = recentHist[0];
 
@@ -2822,7 +2838,9 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                     <span>{ex.trackSides ? 'Side' : 'Set'}</span>
                     {!hideWeightCol && (
                       <span>
-                        {ex.scoringType === 'bodyweight_plus'
+                        {isMachineLevel
+                          ? `Level (1–${maxLevel})`
+                          : ex.scoringType === 'bodyweight_plus'
                           ? `+Weight (${profile.unit})`
                           : ex.scoringType === 'bodyweight_minus'
                             ? `Assist − (${profile.unit})`
@@ -2842,7 +2860,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                       </span>
                     )}
                     <span>
-                      {ex.scoringType === 'timed_hold'
+                      {ex.scoringType === 'timed_hold' || isMachineLevel
                         ? ex.durationUnit === 'min'
                           ? 'Minutes'
                           : 'Seconds'
@@ -3310,45 +3328,94 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
                       {!hideWeightCol && (
                         <div className="stepper-cell">
-                          <button
-                            type="button"
-                            className="step-btn"
-                            aria-label="Decrease weight"
-                            onClick={() =>
-                              updateSet(exIdx, sIdx, {
-                                weight: Math.max(0, set.weight - stepLbs),
-                              })
-                            }
-                          >
-                            −
-                          </button>
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            min={0}
-                            step={profile.unit === 'kg' ? 0.5 : isMicroDb ? 1 : 2.5}
-                            className="num-input"
-                            aria-label={`Set ${sIdx + 1} weight in ${profile.unit}`}
-                            value={displayW}
-                            onChange={(e) => {
-                              const parsed = parseFloat(e.target.value);
-                              updateSet(exIdx, sIdx, {
-                                weight: Number.isFinite(parsed) && parsed >= 0 ? displayToLbs(parsed, profile.unit) : 0,
-                              });
-                            }}
-                          />
-                          <button
-                            type="button"
-                            className="step-btn"
-                            aria-label="Increase weight"
-                            onClick={() =>
-                              updateSet(exIdx, sIdx, {
-                                weight: set.weight + stepLbs,
-                              })
-                            }
-                          >
-                            +
-                          </button>
+                          {isMachineLevel ? (
+                            <>
+                              <button
+                                type="button"
+                                className="step-btn"
+                                aria-label="Decrease level"
+                                onClick={() =>
+                                  updateSet(exIdx, sIdx, {
+                                    weight: Math.max(1, Math.round(set.weight || 3) - 1),
+                                  })
+                                }
+                              >
+                                −
+                              </button>
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                max={maxLevel}
+                                step={1}
+                                className="num-input"
+                                aria-label={`Set ${sIdx + 1} resistance level`}
+                                value={Math.min(maxLevel, Math.max(1, Math.round(set.weight || 3)))}
+                                onChange={(e) => {
+                                  const parsed = parseInt(e.target.value, 10);
+                                  updateSet(exIdx, sIdx, {
+                                    weight: Number.isFinite(parsed)
+                                      ? Math.min(maxLevel, Math.max(1, parsed))
+                                      : 1,
+                                  });
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="step-btn"
+                                aria-label="Increase level"
+                                onClick={() =>
+                                  updateSet(exIdx, sIdx, {
+                                    weight: Math.min(maxLevel, Math.round(set.weight || 3) + 1),
+                                  })
+                                }
+                              >
+                                +
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                className="step-btn"
+                                aria-label="Decrease weight"
+                                onClick={() =>
+                                  updateSet(exIdx, sIdx, {
+                                    weight: Math.max(0, set.weight - stepLbs),
+                                  })
+                                }
+                              >
+                                −
+                              </button>
+                              <input
+                                type="number"
+                                inputMode="decimal"
+                                min={0}
+                                step={profile.unit === 'kg' ? 0.5 : isMicroDb ? 1 : 2.5}
+                                className="num-input"
+                                aria-label={`Set ${sIdx + 1} weight in ${profile.unit}`}
+                                value={displayW}
+                                onChange={(e) => {
+                                  const parsed = parseFloat(e.target.value);
+                                  updateSet(exIdx, sIdx, {
+                                    weight: Number.isFinite(parsed) && parsed >= 0 ? displayToLbs(parsed, profile.unit) : 0,
+                                  });
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="step-btn"
+                                aria-label="Increase weight"
+                                onClick={() =>
+                                  updateSet(exIdx, sIdx, {
+                                    weight: set.weight + stepLbs,
+                                  })
+                                }
+                              >
+                                +
+                              </button>
+                            </>
+                          )}
                         </div>
                       )}
 
@@ -3359,7 +3426,10 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                           aria-label="Decrease reps or duration"
                           onClick={() =>
                             updateSet(exIdx, sIdx, {
-                              reps: Math.max(repStep, set.reps - repStep),
+                              reps: Math.max(
+                                repStep,
+                                Math.round((set.reps - repStep) * 10) / 10
+                              ),
                             })
                           }
                         >
@@ -3367,15 +3437,25 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                         </button>
                         <input
                           type="number"
-                          inputMode="numeric"
-                          min={1}
+                          inputMode={isMachineLevel ? 'decimal' : 'numeric'}
+                          min={isMachineLevel ? 0.5 : 1}
+                          step={repStep}
                           className="num-input"
                           aria-label={`Set ${sIdx + 1} reps or duration`}
                           value={set.reps}
                           onChange={(e) => {
-                            const parsed = parseInt(e.target.value, 10);
+                            const parsed = isMachineLevel
+                              ? parseFloat(e.target.value)
+                              : parseInt(e.target.value, 10);
                             updateSet(exIdx, sIdx, {
-                              reps: Number.isFinite(parsed) && parsed > 0 ? parsed : 1,
+                              reps:
+                                Number.isFinite(parsed) && parsed > 0
+                                  ? isMachineLevel
+                                    ? Math.round(parsed * 10) / 10
+                                    : parsed
+                                  : isMachineLevel
+                                    ? 0.5
+                                    : 1,
                             });
                           }}
                         />
@@ -3385,7 +3465,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                           aria-label="Increase reps or duration"
                           onClick={() =>
                             updateSet(exIdx, sIdx, {
-                              reps: set.reps + repStep,
+                              reps: Math.round((set.reps + repStep) * 10) / 10,
                             })
                           }
                         >

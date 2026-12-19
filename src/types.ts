@@ -20,6 +20,7 @@ export type ScoringType =
   | 'timed_carry'
   | 'timed_hold'
   | 'treadmill_incline'
+  | 'machine_level_time'
   | 'completion';
 export type NavTab = 'workout' | 'arena' | 'library' | 'history';
 
@@ -67,6 +68,8 @@ export interface Exercise {
   cues: string[];
   scoringType: ScoringType;
   durationUnit?: 'sec' | 'min';
+  /** Maximum resistance level for 'machine_level_time' machines (e.g., 7 for Endless Rope Pull) */
+  maxLevel?: number;
   isPerSide?: boolean;
   /** True when user physically switches Left -> Right side to complete a single set */
   trackSides?: boolean;

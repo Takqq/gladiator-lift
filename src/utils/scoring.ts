@@ -45,6 +45,12 @@ export function formatSetPerformance(
     const spd = speedMph && speedMph > 0 ? Math.round(speedMph * 10) / 10 : 3.0;
     return `${inc}% @ ${spd} mph · ${reps}m`;
   }
+  if (exercise.scoringType === 'machine_level_time') {
+    const maxLvl = exercise.maxLevel ?? 7;
+    const lvl = Number.isFinite(weightLbs) && weightLbs > 0 ? Math.min(maxLvl, Math.max(1, Math.round(weightLbs))) : 3;
+    const mins = Math.round(reps * 10) / 10;
+    return `Lvl ${lvl} · ${mins}m`;
+  }
   if (exercise.scoringType === 'timed_hold') {
     return exercise.durationUnit === 'min' ? `${reps} min` : `${reps}s`;
   }
@@ -120,6 +126,12 @@ export function computeSetE1RMLbs(
     const effSpeed = speedMph && speedMph > 0 ? speedMph : 3.0;
     return Math.round(reps * (effSpeed / 3.0) * (1 + effIncline / 10) * 10) / 10;
   }
+  if (exercise.scoringType === 'machine_level_time') {
+    // Effort Index = minutes * (0.4 + 0.2 * level) -> Level 1 = 0.6x, Level 3 = 1.0x, Level 5 = 1.4x, Level 7 = 1.8x
+    const maxLvl = exercise.maxLevel ?? 7;
+    const effLevel = Number.isFinite(weightLbs) && weightLbs > 0 ? Math.min(maxLvl, Math.max(1, Math.round(weightLbs))) : 3;
+    return Math.round(reps * (0.4 + 0.2 * effLevel) * 10) / 10;
+  }
   if (exercise.scoringType === 'timed_hold') {
     // Score directly in raw seconds (stretches/tendon holds) or raw minutes (cardio)
     return reps;
@@ -165,7 +177,8 @@ export function computeExerciseCR(
   const ratio =
     exercise.scoringType === 'reps_only' ||
     exercise.scoringType === 'timed_hold' ||
-    exercise.scoringType === 'treadmill_incline'
+    exercise.scoringType === 'treadmill_incline' ||
+    exercise.scoringType === 'machine_level_time'
       ? metricValue
       : metricValue / Math.max(70, profile.bodyweightLbs);
 
@@ -214,6 +227,12 @@ export function getStandardTargetLabel(
     const factorPerMin = (refSpeed / 3.0) * (1 + refIncline / 10);
     const equivMins = Math.max(1, Math.round(thresholdVal / factorPerMin));
     return `~${equivMins}m @ ${refIncline}% · ${refSpeed} mph`;
+  }
+  if (exercise.scoringType === 'machine_level_time') {
+    const refLevel = 5;
+    const factorPerMin = 0.4 + 0.2 * refLevel; // 1.4x
+    const equivMins = Math.max(0.5, Math.round((thresholdVal / factorPerMin) * 2) / 2);
+    return `~${equivMins}m @ Lvl ${refLevel}`;
   }
   if (exercise.scoringType === 'timed_hold') {
     return exercise.durationUnit === 'min'
@@ -377,7 +396,8 @@ export function computeSessionVolumeLbs(
       !ex ||
       ex.scoringType === 'completion' ||
       ex.scoringType === 'timed_hold' ||
-      ex.scoringType === 'treadmill_incline'
+      ex.scoringType === 'treadmill_incline' ||
+      ex.scoringType === 'machine_level_time'
     )
       continue;
     for (const s of item.sets) {
@@ -492,6 +512,10 @@ export function formatImprovementDelta(
   if (exercise.scoringType === 'treadmill_incline') {
     const pctGain = Math.round(((newMetric - prevMetric) / Math.max(1, prevMetric)) * 100);
     return pctGain > 0 ? `+${pctGain}% climb output` : 'New PR';
+  }
+  if (exercise.scoringType === 'machine_level_time') {
+    const pctGain = Math.round(((newMetric - prevMetric) / Math.max(1, prevMetric)) * 100);
+    return pctGain > 0 ? `+${pctGain}% rope output` : 'New PR';
   }
   if (exercise.scoringType === 'timed_hold') {
     const diff = Math.round(newReps - prevReps);
