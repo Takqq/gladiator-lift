@@ -1186,8 +1186,9 @@ export const EXERCISES: Exercise[] = [
     scoringType: 'treadmill_incline',
     durationUnit: 'min',
     standards: {
-      male: { combatant: 18, challenger: 28, rival: 38, duelist: 48, elite: 60, gladiator: 75, r1Gladiator: 95 },
-      female: { combatant: 15, challenger: 24, rival: 33, duelist: 42, elite: 52, gladiator: 65, r1Gladiator: 82 },
+      // Calibrated for unassisted hands-off steep incline climbing (15% @ 3.5 mph = ~10.9 METs)
+      male: { combatant: 9.0, challenger: 14.0, rival: 24.0, duelist: 32.5, elite: 41.0, gladiator: 49.0, r1Gladiator: 62.0 },
+      female: { combatant: 7.5, challenger: 12.0, rival: 20.0, duelist: 27.5, elite: 35.0, gladiator: 42.0, r1Gladiator: 53.0 },
     },
   },
   {
