@@ -231,7 +231,7 @@ function getStarterWeightForProfile(ex: Exercise, profile: Profile): number {
   }
   if (ex.scoringType === 'bodyweight_minus') return isFemale ? 75 : 60;
   if (ex.scoringType !== 'weighted' && ex.scoringType !== 'timed_carry') return 0;
-  if (ex.id === 'forearm-armor') return isFemale ? 4 : 6;
+  if (ex.id === 'forearm-armor') return isFemale ? 5 : 10;
   if (ex.id === 'reverse-wrist-curl') return isFemale ? 4 : 8;
   if (ex.id === 'face-pulls') return isFemale ? 20 : 30;
   if (ex.id === 'farmers-carry') return isFemale ? 25 : 50;

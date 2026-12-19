@@ -788,12 +788,12 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'forearm-armor',
-    name: '6-Degree Forearm Armor (DB Levers)',
+    name: '6-Degree Forearm Armor (Offset DB Rotations)',
     shortName: '6-Deg Forearm',
     category: 'forearm',
     routineGroup: 'dayA',
     gifFile: 'forearm-armor.gif',
-    videoUrl: 'https://www.youtube.com/watch?v=9XVf_yGLXNk',
+    videoUrl: 'https://www.youtube.com/watch?v=VV7zsl6LafM',
     secondaryVideo: {
       label: 'Watch Tilt Video (YouTube)',
       url: 'https://www.youtube.com/watch?v=saJbuK47z-4',
@@ -805,15 +805,17 @@ export const EXERCISES: Exercise[] = [
     targetMuscles: 'Pronator Teres, Supinator, Radial & Ulnar Deviators',
     climbingTransfer: 'Eckert 6-degree rotational armor prevents medial/lateral elbow tendonitis.',
     cues: [
-      'Hold ONE END of a light 2.5 to 10 lb dumbbell like a hammer (heavy end sticking out) with forearm resting flat on a bench or thigh.',
-      'Part 1 (Twist): Rotate wrist like a windshield wiper from palm-down (Pronation) to palm-up (Supination) without moving your elbow.',
-      'Part 2 (Tilt): Hold thumb up with heavy end pointing forward and tilt the weight up and down using ONLY your wrist (Radial/Ulnar deviation).',
+      'Grip a standard gym dumbbell inside the handle, choked all the way toward one end (hand pressed tight against one head) with forearm resting flat on a bench or thigh.',
+      'Part 1 (Twist): Rotate wrist slowly like a windshield wiper from palm-down (Pronation) to palm-up (Supination) without lifting your elbow.',
+      'Part 2 (Tilt): Hold thumb up and tilt the offset dumbbell up and down using ONLY your wrist (Radial/Ulnar deviation).',
     ],
     scoringType: 'weighted',
     isPerSide: true,
+    trackSides: true,
     standards: {
-      male: { combatant: 0.03, challenger: 0.05, rival: 0.075, duelist: 0.10, elite: 0.125, gladiator: 0.15, r1Gladiator: 0.19 },
-      female: { combatant: 0.025, challenger: 0.04, rival: 0.06, duelist: 0.08, elite: 0.10, gladiator: 0.12, r1Gladiator: 0.15 },
+      // Calibrated for commercial gym hex/round dumbbells gripped choked to one end of the handle (~1.8x shorter lever than end-gripped hammers)
+      male: { combatant: 0.06, challenger: 0.095, rival: 0.135, duelist: 0.18, elite: 0.225, gladiator: 0.27, r1Gladiator: 0.33 },
+      female: { combatant: 0.045, challenger: 0.075, rival: 0.11, duelist: 0.145, elite: 0.18, gladiator: 0.215, r1Gladiator: 0.26 },
     },
   },
   {
