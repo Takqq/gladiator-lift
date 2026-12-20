@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { BlockPhase, Profile, RankTier, TrainingLevel } from '../types';
 import { TRAINING_LEVEL_META } from '../data/exercises';
 import { THEMES, ThemeId, ThemeOption } from '../data/themes';
-import { HeartRateStatus } from '../hooks/useHeartRateMonitor';
 import { normalizeBlockOrder } from '../utils/storage';
 import { RankCrest } from './RankCrest';
 
@@ -15,11 +14,7 @@ interface MenuDrawerProps {
   showMuscleMap: boolean;
   voiceEnabled: boolean;
   themeId: ThemeId;
-  hrStatus: HeartRateStatus;
-  hrBpm: number | null;
-  hrDeviceName: string | null;
   onClose: () => void;
-  onOpenHeartRate: () => void;
   onSelectTheme: (themeId: ThemeId) => void;
   onSetTrainingLevel: (level: TrainingLevel) => void;
   onSetBlockOrder: (order: BlockPhase[]) => void;
@@ -46,11 +41,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   showMuscleMap,
   voiceEnabled,
   themeId,
-  hrStatus,
-  hrBpm,
-  hrDeviceName,
   onClose,
-  onOpenHeartRate,
   onSelectTheme,
   onSetTrainingLevel,
   onSetBlockOrder,
@@ -292,23 +283,6 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               >
                 <strong>Keep It Simple · The Big 3</strong>
                 <span>Dead Hangs · Plank Hold · Wall Sit Iso</span>
-              </button>
-              <button
-                type="button"
-                className="btn-secondary btn-full drawer-hr-btn"
-                onClick={() => {
-                  onClose();
-                  onOpenHeartRate();
-                }}
-              >
-                <span className="drawer-hr-heart" aria-hidden="true">
-                  ♥
-                </span>
-                <span>
-                  {hrStatus === 'connected'
-                    ? `Live HR: ${hrBpm ?? '--'} BPM (${hrDeviceName ?? 'Connected'})`
-                    : 'Connect Fitbit Air / Heart Rate'}
-                </span>
               </button>
               <button
                 type="button"
