@@ -52,7 +52,7 @@ export const HeartRateModal: React.FC<HeartRateModalProps> = ({ open, hr, onClos
           <div className="hr-live-panel">
             <div className="hr-live-readout-row">
               <span
-                className={`hr-heart-icon is-beating`}
+                className={`hr-heart-icon ${hr.bpm !== null && !hr.isStale ? 'is-beating' : ''}`}
                 style={hr.zone ? { color: hr.zone.color } : undefined}
                 aria-hidden="true"
               >
@@ -76,9 +76,9 @@ export const HeartRateModal: React.FC<HeartRateModalProps> = ({ open, hr, onClos
               </span>
             )}
 
-            {hr.isStale && (
+            {(hr.isStale || hr.bpm === null) && (
               <p className="hr-helper-note">
-                Waiting for next beat from {hr.deviceName ?? 'sensor'}...
+                {hr.statusDetail ?? `Waiting for next beat from ${hr.deviceName ?? 'sensor'}...`}
               </p>
             )}
 
@@ -133,9 +133,15 @@ export const HeartRateModal: React.FC<HeartRateModalProps> = ({ open, hr, onClos
                     Tap <strong>Share heart rate</strong> and toggle <strong>Always visible</strong>
                   </li>
                   <li>
-                    Tap <strong>Connect Fitbit Air / HR Band</strong> below and pick your band
+                    Tap <strong>Connect Heart Rate Broadcast</strong> below and pick your band
                   </li>
                 </ol>
+
+                {hr.statusDetail && isBusy && (
+                  <p className="hr-progress-banner" role="status">
+                    {hr.statusDetail}
+                  </p>
+                )}
 
                 {hr.error && (
                   <p className="hr-error-banner" role="alert">
@@ -143,20 +149,35 @@ export const HeartRateModal: React.FC<HeartRateModalProps> = ({ open, hr, onClos
                   </p>
                 )}
 
-                <button
-                  type="button"
-                  className="btn-primary hr-connect-btn"
-                  disabled={isBusy}
-                  onClick={() => void hr.connect()}
-                >
-                  {hr.status === 'reconnecting'
-                    ? 'Reconnecting to sensor...'
-                    : hr.status === 'connecting'
-                      ? 'Searching Bluetooth...'
-                      : hr.lastDeviceName
+                {isBusy ? (
+                  <button
+                    type="button"
+                    className="btn-secondary hr-connect-btn"
+                    onClick={hr.disconnect}
+                  >
+                    Cancel Connection
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="btn-primary hr-connect-btn"
+                      onClick={() => void hr.connect(false)}
+                    >
+                      {hr.lastDeviceName
                         ? `Connect ${hr.lastDeviceName}`
-                        : 'Connect Fitbit Air / HR Band'}
-                </button>
+                        : 'Connect Heart Rate Broadcast'}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="btn-ghost hr-alt-scan-btn"
+                      onClick={() => void hr.connect(true)}
+                    >
+                      Don&apos;t see your band? Scan by device name
+                    </button>
+                  </>
+                )}
 
                 <p className="hr-compat-note">
                   Works with Fitbit Air, Fitbit Charge 6, Polar, Garmin HR Broadcast, Wahoo, and any

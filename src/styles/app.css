@@ -6130,6 +6130,25 @@ img {
   font-weight: 800;
 }
 
+.hr-alt-scan-btn {
+  width: 100%;
+  min-height: 36px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.hr-progress-banner {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--crimson-wash);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+}
+
 .hr-error-banner {
   margin: 0;
   padding: 10px 12px;

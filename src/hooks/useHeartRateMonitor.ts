@@ -12,6 +12,7 @@ export interface HeartRateZone {
 export interface HeartRateMonitorState {
   isSupported: boolean;
   status: HeartRateStatus;
+  statusDetail: string | null;
   bpm: number | null;
   avgBpm: number | null;
   maxBpm: number | null;
@@ -21,7 +22,7 @@ export interface HeartRateMonitorState {
   lastDeviceName: string | null;
   error: string | null;
   isStale: boolean;
-  connect: () => Promise<void>;
+  connect: (scanByName?: boolean) => Promise<void>;
   disconnect: () => void;
   resetStats: () => void;
 }
@@ -59,8 +60,30 @@ interface NavigatorBluetoothLike {
 }
 
 const HR_DEVICE_STORAGE_KEY = 'gladiator_lift_hr_device_v1';
-const HR_SERVICE_UUID = 0x180d;
-const HR_MEASUREMENT_UUID = 0x2a37;
+const HR_SERVICE_UUID = 'heart_rate'; // Standard BLE 0x180D
+const HR_MEASUREMENT_UUID = 'heart_rate_measurement'; // Standard BLE 0x2A37
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, stepLabel: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error(`Timed out while ${stepLabel}. Tap Cancel and retry.`));
+    }, timeoutMs);
+    promise.then(
+      (val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
 
 export function getHeartRateZone(bpm: number): HeartRateZone {
   if (bpm >= 172) {
@@ -117,6 +140,7 @@ function saveLastDeviceName(name: string): void {
 export function useHeartRateMonitor(): HeartRateMonitorState {
   const isSupported = getNavigatorBluetooth() !== null;
   const [status, setStatus] = useState<HeartRateStatus>('disconnected');
+  const [statusDetail, setStatusDetail] = useState<string | null>(null);
   const [bpm, setBpm] = useState<number | null>(null);
   const [maxBpm, setMaxBpm] = useState<number | null>(null);
   const [sumBpm, setSumBpm] = useState<number>(0);
@@ -130,6 +154,8 @@ export function useHeartRateMonitor(): HeartRateMonitorState {
   const deviceRef = useRef<BluetoothDeviceLike | null>(null);
   const charRef = useRef<BluetoothCharacteristicLike | null>(null);
   const manualDisconnectRef = useRef<boolean>(false);
+  const connectingRef = useRef<boolean>(false);
+  const connectEpochRef = useRef<number>(0);
   const reconnectTimerRef = useRef<number | null>(null);
   const reconnectAttemptsRef = useRef<number>(0);
 
@@ -144,6 +170,7 @@ export function useHeartRateMonitor(): HeartRateMonitorState {
     setSampleCount((prev) => prev + 1);
     setLastBeatAtMs(Date.now());
     setIsStale(false);
+    setStatusDetail(null);
     setError(null);
   }, []);
 
@@ -155,14 +182,54 @@ export function useHeartRateMonitor(): HeartRateMonitorState {
   };
 
   const attachDevice = useCallback(
-    async (device: BluetoothDeviceLike) => {
+    async (device: BluetoothDeviceLike, epoch: number) => {
       if (!device.gatt) {
         throw new Error('This Bluetooth device does not expose a GATT heart rate service.');
       }
 
-      const server = await device.gatt.connect();
-      const service = await server.getPrimaryService(HR_SERVICE_UUID);
-      const characteristic = await service.getCharacteristic(HR_MEASUREMENT_UUID);
+      const name = device.name?.trim() || 'Heart Rate Monitor';
+      deviceRef.current = device;
+
+      setStatusDetail(`Connecting to ${name}...`);
+      const server = await withTimeout(device.gatt.connect(), 12000, `connecting to ${name}`);
+      if (connectEpochRef.current !== epoch || manualDisconnectRef.current) return;
+
+      // Give Android Chrome's BLE GATT cache a moment to settle (prevents transient GATT error 133)
+      await sleep(350);
+      if (connectEpochRef.current !== epoch || manualDisconnectRef.current) return;
+
+      setStatusDetail('Discovering Heart Rate service (0x180D)...');
+      let service: BluetoothServiceLike;
+      try {
+        service = await withTimeout(
+          server.getPrimaryService(HR_SERVICE_UUID),
+          10000,
+          'reading Heart Rate service'
+        );
+      } catch {
+        // One clean retry after 500ms in case Android BLE bonding just completed
+        if (connectEpochRef.current !== epoch || manualDisconnectRef.current) return;
+        await sleep(500);
+        const retryServer = server.connected
+          ? server
+          : await withTimeout(device.gatt.connect(), 10000, `reconnecting to ${name}`);
+        service = await withTimeout(
+          retryServer.getPrimaryService(HR_SERVICE_UUID),
+          10000,
+          'reading Heart Rate service'
+        );
+      }
+
+      if (connectEpochRef.current !== epoch || manualDisconnectRef.current) return;
+
+      setStatusDetail('Subscribing to live BPM stream...');
+      const characteristic = await withTimeout(
+        service.getCharacteristic(HR_MEASUREMENT_UUID),
+        10000,
+        'opening Heart Rate measurement'
+      );
+
+      if (connectEpochRef.current !== epoch || manualDisconnectRef.current) return;
 
       if (charRef.current) {
         charRef.current.removeEventListener(
@@ -172,25 +239,34 @@ export function useHeartRateMonitor(): HeartRateMonitorState {
       }
 
       characteristic.addEventListener('characteristicvaluechanged', handleCharacteristicChange);
-      await characteristic.startNotifications();
+      await withTimeout(
+        characteristic.startNotifications(),
+        10000,
+        'starting live BPM notifications'
+      );
+
+      if (connectEpochRef.current !== epoch || manualDisconnectRef.current) return;
 
       charRef.current = characteristic;
-      deviceRef.current = device;
       reconnectAttemptsRef.current = 0;
 
-      const resolvedName = device.name?.trim() || 'Heart Rate Monitor';
-      setDeviceName(resolvedName);
-      setLastDeviceName(resolvedName);
-      saveLastDeviceName(resolvedName);
+      setDeviceName(name);
+      setLastDeviceName(name);
+      saveLastDeviceName(name);
       setStatus('connected');
+      setStatusDetail('Connected — waiting for first beat...');
       setError(null);
     },
     [handleCharacteristicChange]
   );
 
   const handleDisconnected = useCallback(() => {
+    // Ignore disconnect events while initial connect() flow is actively negotiating / retrying
+    if (connectingRef.current) return;
+
     if (manualDisconnectRef.current) {
       setStatus('disconnected');
+      setStatusDetail(null);
       setBpm(null);
       setDeviceName(null);
       return;
@@ -199,6 +275,7 @@ export function useHeartRateMonitor(): HeartRateMonitorState {
     const device = deviceRef.current;
     if (!device || reconnectAttemptsRef.current >= 3) {
       setStatus('disconnected');
+      setStatusDetail(null);
       setBpm(null);
       setError('Heart rate sensor disconnected. Tap to reconnect.');
       return;
@@ -206,18 +283,28 @@ export function useHeartRateMonitor(): HeartRateMonitorState {
 
     reconnectAttemptsRef.current += 1;
     setStatus('reconnecting');
+    setStatusDetail(`Reconnecting (${reconnectAttemptsRef.current}/3)...`);
     clearReconnectTimer();
+    const epoch = connectEpochRef.current;
     reconnectTimerRef.current = window.setTimeout(() => {
-      attachDevice(device).catch(() => {
-        if (!manualDisconnectRef.current) {
-          handleDisconnected();
-        }
-      });
+      connectingRef.current = true;
+      attachDevice(device, epoch)
+        .catch(() => {
+          connectingRef.current = false;
+          if (!manualDisconnectRef.current && connectEpochRef.current === epoch) {
+            handleDisconnected();
+          }
+        })
+        .finally(() => {
+          connectingRef.current = false;
+        });
     }, 2000);
   }, [attachDevice]);
 
   const disconnect = useCallback(() => {
     manualDisconnectRef.current = true;
+    connectingRef.current = false;
+    connectEpochRef.current += 1;
     clearReconnectTimer();
 
     if (charRef.current) {
@@ -235,6 +322,7 @@ export function useHeartRateMonitor(): HeartRateMonitorState {
     }
 
     setStatus('disconnected');
+    setStatusDetail(null);
     setBpm(null);
     setDeviceName(null);
     setLastBeatAtMs(null);
@@ -242,61 +330,90 @@ export function useHeartRateMonitor(): HeartRateMonitorState {
     setError(null);
   }, [handleCharacteristicChange, handleDisconnected]);
 
-  const connect = useCallback(async () => {
-    const bt = getNavigatorBluetooth();
-    if (!bt) {
-      setError('Web Bluetooth is not supported in this browser. Open in Chrome on Android.');
-      return;
-    }
-
-    manualDisconnectRef.current = false;
-    clearReconnectTimer();
-    setStatus('connecting');
-    setError(null);
-
-    try {
-      const device = await bt.requestDevice({
-        filters: [
-          { services: [HR_SERVICE_UUID] },
-          { namePrefix: 'Fitbit' },
-          { namePrefix: 'Charge' },
-          { namePrefix: 'Polar' },
-          { namePrefix: 'Garmin' },
-          { namePrefix: 'Wahoo' },
-          { namePrefix: 'Coospo' },
-        ],
-        optionalServices: [HR_SERVICE_UUID],
-      });
-
-      if (deviceRef.current && deviceRef.current !== device) {
-        deviceRef.current.removeEventListener('gattserverdisconnected', handleDisconnected);
-        if (deviceRef.current.gatt?.connected) {
-          deviceRef.current.gatt.disconnect();
-        }
-      }
-
-      device.removeEventListener('gattserverdisconnected', handleDisconnected);
-      device.addEventListener('gattserverdisconnected', handleDisconnected);
-
-      await attachDevice(device);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      // Ignore silent user cancel of the browser Bluetooth chooser
-      if (msg.toLowerCase().includes('cancelled') || msg.toLowerCase().includes('canceled')) {
-        setStatus('disconnected');
-        setError(null);
+  const connect = useCallback(
+    async (scanByName = false) => {
+      const bt = getNavigatorBluetooth();
+      if (!bt) {
+        setError('Web Bluetooth is not supported in this browser. Open in Chrome on Android.');
         return;
       }
-      if (msg.toLowerCase().includes('service') && msg.toLowerCase().includes('not found')) {
-        setError(
-          'Heart rate broadcast not detected yet. In Google Health -> Fitbit Air -> turn on "Share heart rate", then retry.'
-        );
-      } else {
-        setError(msg || 'Could not connect to Bluetooth heart rate sensor.');
+
+      manualDisconnectRef.current = false;
+      connectingRef.current = true;
+      connectEpochRef.current += 1;
+      const epoch = connectEpochRef.current;
+      clearReconnectTimer();
+      setStatus('connecting');
+      setStatusDetail('Waiting for Bluetooth device selection...');
+      setError(null);
+
+      try {
+        const filters = scanByName
+          ? [
+              { services: [HR_SERVICE_UUID] },
+              { namePrefix: 'Fitbit' },
+              { namePrefix: 'Charge' },
+              { namePrefix: 'Polar' },
+              { namePrefix: 'Garmin' },
+              { namePrefix: 'Wahoo' },
+              { namePrefix: 'Coospo' },
+            ]
+          : [{ services: [HR_SERVICE_UUID] }];
+
+        const device = await bt.requestDevice({
+          filters,
+          optionalServices: [HR_SERVICE_UUID],
+        });
+
+        if (connectEpochRef.current !== epoch || manualDisconnectRef.current) return;
+
+        if (deviceRef.current && deviceRef.current !== device) {
+          deviceRef.current.removeEventListener('gattserverdisconnected', handleDisconnected);
+          if (deviceRef.current.gatt?.connected) {
+            deviceRef.current.gatt.disconnect();
+          }
+        }
+
+        device.removeEventListener('gattserverdisconnected', handleDisconnected);
+        device.addEventListener('gattserverdisconnected', handleDisconnected);
+
+        await attachDevice(device, epoch);
+      } catch (err) {
+        if (connectEpochRef.current !== epoch || manualDisconnectRef.current) return;
+
+        if (deviceRef.current?.gatt?.connected) {
+          try {
+            deviceRef.current.gatt.disconnect();
+          } catch {
+            // ignore cleanup error
+          }
+        }
+
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.toLowerCase().includes('cancelled') || msg.toLowerCase().includes('canceled')) {
+          setStatus('disconnected');
+          setStatusDetail(null);
+          setError(null);
+          return;
+        }
+        if (
+          msg.toLowerCase().includes('service') &&
+          (msg.toLowerCase().includes('not found') || msg.toLowerCase().includes('no services'))
+        ) {
+          setError(
+            'Picked device is not broadcasting Heart Rate (0x180D). In Google Health -> Fitbit Air -> tap "Share heart rate" and wait for "Waiting to connect", then retry.'
+          );
+        } else {
+          setError(msg || 'Could not connect to Bluetooth heart rate sensor.');
+        }
+        setStatus('disconnected');
+        setStatusDetail(null);
+      } finally {
+        connectingRef.current = false;
       }
-      setStatus('disconnected');
-    }
-  }, [attachDevice, handleDisconnected]);
+    },
+    [attachDevice, handleDisconnected]
+  );
 
   const resetStats = useCallback(() => {
     setMaxBpm(bpm);
@@ -335,6 +452,7 @@ export function useHeartRateMonitor(): HeartRateMonitorState {
   return {
     isSupported,
     status,
+    statusDetail,
     bpm,
     avgBpm,
     maxBpm,
