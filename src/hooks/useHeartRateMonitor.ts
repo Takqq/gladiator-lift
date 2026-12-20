@@ -30,6 +30,11 @@ export interface HeartRateMonitorState {
 // Minimal Web Bluetooth type shims so strict TypeScript compiles cleanly without extra @types packages
 interface BluetoothCharacteristicLike extends EventTarget {
   value?: DataView;
+  properties?: {
+    notify?: boolean;
+    indicate?: boolean;
+    read?: boolean;
+  };
   startNotifications(): Promise<BluetoothCharacteristicLike>;
   stopNotifications(): Promise<BluetoothCharacteristicLike>;
 }
@@ -231,6 +236,10 @@ export function useHeartRateMonitor(): HeartRateMonitorState {
 
       if (connectEpochRef.current !== epoch || manualDisconnectRef.current) return;
 
+      // Brief settle pause before CCCD write on Android Samsung/Chrome BLE stacks
+      await sleep(250);
+      if (connectEpochRef.current !== epoch || manualDisconnectRef.current) return;
+
       if (charRef.current) {
         charRef.current.removeEventListener(
           'characteristicvaluechanged',
@@ -238,14 +247,74 @@ export function useHeartRateMonitor(): HeartRateMonitorState {
         );
       }
 
-      characteristic.addEventListener('characteristicvaluechanged', handleCharacteristicChange);
-      await withTimeout(
-        characteristic.startNotifications(),
-        10000,
-        'starting live BPM notifications'
-      );
+      // Race startNotifications() against the first actual live BPM packet!
+      // On Samsung / Android Chrome, live characteristicvaluechanged events can start flowing
+      // even if Android swallows the onDescriptorWrite callback that resolves startNotifications().
+      let gotFirstBeat = false;
+      let resolveFirstBeat: (() => void) | null = null;
+      const firstBeatPromise = new Promise<void>((resolve) => {
+        resolveFirstBeat = resolve;
+      });
+
+      const onBeatPacket = (ev: Event) => {
+        handleCharacteristicChange(ev);
+        const target = ev.target as BluetoothCharacteristicLike | null;
+        if (target?.value && parseHeartRateValue(target.value) !== null) {
+          gotFirstBeat = true;
+          resolveFirstBeat?.();
+        }
+      };
+
+      characteristic.addEventListener('characteristicvaluechanged', onBeatPacket);
+
+      const attemptStart = async () => {
+        await withTimeout(
+          Promise.race([
+            characteristic.startNotifications().then(() => undefined),
+            firstBeatPromise,
+          ]),
+          6500,
+          'starting live BPM notifications'
+        );
+      };
+
+      try {
+        await attemptStart();
+      } catch (firstErr) {
+        if (gotFirstBeat) {
+          // Beats are already flowing!
+        } else {
+          if (connectEpochRef.current !== epoch || manualDisconnectRef.current) return;
+          setStatusDetail('Retrying BPM stream handshake...');
+          // Reset GATT notification state once & retry
+          await characteristic.stopNotifications().catch(() => {});
+          await sleep(400);
+          if (connectEpochRef.current !== epoch || manualDisconnectRef.current) return;
+          try {
+            await withTimeout(
+              Promise.race([
+                characteristic.startNotifications().then(() => undefined),
+                firstBeatPromise,
+              ]),
+              7000,
+              'starting live BPM notifications'
+            );
+          } catch {
+            if (!gotFirstBeat) {
+              characteristic.removeEventListener('characteristicvaluechanged', onBeatPacket);
+              throw new Error(
+                'Fitbit Air accepted Bluetooth connect, but Chrome timed out enabling BPM notifications. In Google Health -> Fitbit Air -> Share heart rate, tap Disconnect, start sharing fresh, then tap Connect here.'
+              );
+            }
+          }
+        }
+      }
 
       if (connectEpochRef.current !== epoch || manualDisconnectRef.current) return;
+
+      // Swap temporary first-beat wrapper cleanly to the steady-state listener
+      characteristic.removeEventListener('characteristicvaluechanged', onBeatPacket);
+      characteristic.addEventListener('characteristicvaluechanged', handleCharacteristicChange);
 
       charRef.current = characteristic;
       reconnectAttemptsRef.current = 0;
@@ -254,7 +323,7 @@ export function useHeartRateMonitor(): HeartRateMonitorState {
       setLastDeviceName(name);
       saveLastDeviceName(name);
       setStatus('connected');
-      setStatusDetail('Connected — waiting for first beat...');
+      setStatusDetail(gotFirstBeat ? null : 'Connected — waiting for first beat...');
       setError(null);
     },
     [handleCharacteristicChange]
