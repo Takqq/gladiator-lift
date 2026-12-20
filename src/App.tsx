@@ -26,7 +26,9 @@ import { HistoryView } from './components/HistoryView';
 import { FormGifModal } from './components/FormGifModal';
 import { GifLightbox } from './components/GifLightbox';
 import { MenuDrawer } from './components/MenuDrawer';
+import { HeartRateModal } from './components/HeartRateModal';
 import { ProfileSetupModal } from './components/ProfileSetupModal';
+import { useHeartRateMonitor } from './hooks/useHeartRateMonitor';
 import {
   SessionAchievement,
   SessionExerciseOutcome,
@@ -61,6 +63,8 @@ export const App: React.FC = () => {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [activeTab, setActiveTab] = useState<NavTab>('workout');
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
+  const [hrModalOpen, setHrModalOpen] = useState<boolean>(false);
+  const hr = useHeartRateMonitor();
   const [showInlineGifs, setShowInlineGifs] = useState<boolean>(() => readBoolPref(PREF_GIFS_KEY, true));
   const [showMuscleMap, setShowMuscleMap] = useState<boolean>(() => readBoolPref(PREF_MUSCLE_MAP_KEY, false));
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => readBoolPref(PREF_VOICE_KEY, true));
@@ -493,24 +497,67 @@ export const App: React.FC = () => {
             ))}
           </nav>
 
-          {/* Single Athlete Profile Badge (taps jump straight to Profile Calibration) */}
-          <button
-            type="button"
-            className="profile-badge-btn"
-            aria-label={`${activeProfile.name} profile settings`}
-            onClick={() => {
-              setActiveTab('history');
-              window.setTimeout(() => {
-                document.getElementById('profile-calibration-section')?.scrollIntoView({
-                  behavior: 'smooth',
-                  block: 'start',
-                });
-              }, 80);
-            }}
-          >
-            <span className="profile-badge-dot" aria-hidden="true" />
-            <span>{activeProfile.name}</span>
-          </button>
+          {/* Live Bluetooth Heart Rate Pill + Athlete Profile Badge */}
+          <div className="top-bar-right">
+            <button
+              type="button"
+              className={`hr-pill-btn ${hr.status === 'connected' ? 'is-live' : ''} ${
+                hr.status === 'connecting' || hr.status === 'reconnecting' ? 'is-busy' : ''
+              }`}
+              style={
+                hr.status === 'connected' && hr.zone && !hr.isStale
+                  ? ({
+                      '--hr-zone-color': hr.zone.color,
+                      '--hr-zone-light': hr.zone.lightColor,
+                    } as React.CSSProperties)
+                  : undefined
+              }
+              aria-label={
+                hr.status === 'connected' && hr.bpm !== null
+                  ? `Live heart rate ${hr.bpm} beats per minute. Tap for details.`
+                  : 'Connect Bluetooth heart rate monitor'
+              }
+              title={
+                hr.status === 'connected' && hr.bpm !== null
+                  ? `${hr.deviceName ?? 'HR'}: ${hr.bpm} BPM`
+                  : 'Connect Fitbit Air / Bluetooth HR'
+              }
+              onClick={() => setHrModalOpen(true)}
+            >
+              <span
+                className={`hr-pill-heart ${
+                  hr.status === 'connected' && hr.bpm !== null && !hr.isStale ? 'is-beating' : ''
+                }`}
+                aria-hidden="true"
+              >
+                ♥
+              </span>
+              {hr.status === 'connected' && (
+                <span className="hr-pill-bpm">{hr.bpm !== null && !hr.isStale ? hr.bpm : '--'}</span>
+              )}
+              {(hr.status === 'connecting' || hr.status === 'reconnecting') && (
+                <span className="hr-pill-bpm">…</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="profile-badge-btn"
+              aria-label={`${activeProfile.name} profile settings`}
+              onClick={() => {
+                setActiveTab('history');
+                window.setTimeout(() => {
+                  document.getElementById('profile-calibration-section')?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start',
+                  });
+                }, 80);
+              }}
+            >
+              <span className="profile-badge-dot" aria-hidden="true" />
+              <span>{activeProfile.name}</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -628,7 +675,11 @@ export const App: React.FC = () => {
         showMuscleMap={showMuscleMap}
         voiceEnabled={voiceEnabled}
         themeId={themeId}
+        hrStatus={hr.status}
+        hrBpm={hr.bpm}
+        hrDeviceName={hr.deviceName}
         onClose={() => setMenuOpen(false)}
+        onOpenHeartRate={() => setHrModalOpen(true)}
         onSelectTheme={handleSelectTheme}
         onSetTrainingLevel={(level) =>
           handleUpdateProfile(activeProfile.id, { trainingLevel: level })
@@ -674,6 +725,9 @@ export const App: React.FC = () => {
         onClose={() => setZoomedExercise(null)}
         onOpenFullGuide={(ex) => setInspectedExercise(ex)}
       />
+
+      {/* Live Bluetooth Heart Rate Monitor Modal (Fitbit Air / BLE HR) */}
+      <HeartRateModal open={hrModalOpen} hr={hr} onClose={() => setHrModalOpen(false)} />
 
       {/* Session Complete / Arena Rank-Up Celebration Modal */}
       <SessionSummaryModal
