@@ -1914,6 +1914,9 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     if (isMicroDb) {
       return profile.unit === 'kg' ? displayToLbs(0.5, 'kg') : 1;
     }
+    if (ex.id === 'pallof-press') {
+      return profile.unit === 'kg' ? displayToLbs(1, 'kg') : 2.5;
+    }
     return profile.unit === 'kg' ? displayToLbs(2.5, 'kg') : 5;
   };
 

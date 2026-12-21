@@ -1155,6 +1155,7 @@ export const EXERCISES: Exercise[] = [
     ],
     scoringType: 'weighted',
     isPerSide: true,
+    trackSides: true,
     standards: {
       male: { combatant: 0.04, challenger: 0.07, rival: 0.10, duelist: 0.13, elite: 0.16, gladiator: 0.19, r1Gladiator: 0.24 },
       female: { combatant: 0.03, challenger: 0.055, rival: 0.08, duelist: 0.105, elite: 0.13, gladiator: 0.155, r1Gladiator: 0.19 },
