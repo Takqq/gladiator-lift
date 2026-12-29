@@ -82,6 +82,10 @@ export const EXERCISE_MUSCLES: Record<string, ExerciseMuscleProfile> = {
     primary: ['hamstrings', 'calves'],
     secondary: ['lower-back'],
   },
+  'toe-tuck-hamstring-stretch': {
+    primary: ['hamstrings', 'calves'],
+    secondary: ['glutes', 'lower-back'],
+  },
   'forearm-floor-stretch': {
     primary: ['forearms'],
     secondary: ['biceps'],
