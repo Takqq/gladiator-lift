@@ -3014,7 +3014,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                                 aria-label="Decrease feet pulled"
                                 onClick={() =>
                                   updateSet(exIdx, sIdx, {
-                                    distanceFt: Math.max(0, ftVal - 10),
+                                    distanceFt: Math.max(0, ftVal - 25),
                                   })
                                 }
                               >
@@ -3024,7 +3024,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                                 type="number"
                                 inputMode="numeric"
                                 min={0}
-                                step={10}
+                                step={25}
                                 placeholder="ft"
                                 className="num-input"
                                 aria-label={`Set ${sIdx + 1} feet pulled`}
@@ -3047,7 +3047,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                                 aria-label="Increase feet pulled"
                                 onClick={() =>
                                   updateSet(exIdx, sIdx, {
-                                    distanceFt: ftVal + 10,
+                                    distanceFt: ftVal + 25,
                                   })
                                 }
                               >

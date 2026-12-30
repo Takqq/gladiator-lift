@@ -132,11 +132,11 @@ export function computeSetE1RMLbs(
     return Math.round(reps * (effSpeed / 3.0) * (1 + effIncline / 10) * 10) / 10;
   }
   if (exercise.scoringType === 'machine_level_time') {
-    // Effort Index = (distanceFt / 75 when logged, else minutes) * (0.4 + 0.2 * level)
+    // Effort Index = (distanceFt / 200 when logged, else minutes) * (0.4 + 0.2 * level)
     // Level 1 = 0.6x, Level 3 = 1.0x, Level 5 = 1.4x, Level 6 = 1.6x, Level 7 = 1.8x
     const maxLvl = exercise.maxLevel ?? 7;
     const effLevel = Number.isFinite(weightLbs) && weightLbs > 0 ? Math.min(maxLvl, Math.max(1, Math.round(weightLbs))) : 3;
-    const baseUnits = distanceFt && distanceFt > 0 ? distanceFt / 75 : reps;
+    const baseUnits = distanceFt && distanceFt > 0 ? distanceFt / 200 : reps;
     return Math.round(baseUnits * (0.4 + 0.2 * effLevel) * 10) / 10;
   }
   if (exercise.scoringType === 'timed_hold') {
@@ -238,7 +238,7 @@ export function getStandardTargetLabel(
   if (exercise.scoringType === 'machine_level_time') {
     const refLevel = 5;
     const factorPerMin = 0.4 + 0.2 * refLevel; // 1.4x
-    const equivFt = Math.max(50, Math.round(((thresholdVal / factorPerMin) * 75) / 10) * 10);
+    const equivFt = Math.max(100, Math.round(((thresholdVal / factorPerMin) * 200) / 25) * 25);
     return `~${equivFt} ft @ Lvl ${refLevel}`;
   }
   if (exercise.scoringType === 'timed_hold') {
