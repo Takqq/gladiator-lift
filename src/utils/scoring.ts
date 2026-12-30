@@ -111,6 +111,20 @@ export function computeTreadmillVerticalFeet(
   return Math.round(speedMph * minutes * inclinePct * 0.88);
 }
 
+/** Non-linear magnetic/friction resistance curve for Levels 1-7 (steep jump at Levels 6-7) */
+function getMachineLevelMultiplier(level: number): number {
+  const table: Record<number, number> = {
+    1: 0.55,
+    2: 0.75,
+    3: 1.0,
+    4: 1.2,
+    5: 1.4,
+    6: 1.95,
+    7: 2.55,
+  };
+  return table[level] ?? 0.4 + 0.2 * level;
+}
+
 /** Epley E1RM in lbs (or raw seconds/minutes/reps/effort for holds, treadmill & reps-only) */
 export function computeSetE1RMLbs(
   exercise: Exercise,
@@ -132,12 +146,12 @@ export function computeSetE1RMLbs(
     return Math.round(reps * (effSpeed / 3.0) * (1 + effIncline / 10) * 10) / 10;
   }
   if (exercise.scoringType === 'machine_level_time') {
-    // Effort Index = (distanceFt / 158 when logged, else minutes) * (0.4 + 0.2 * level)
-    // Level 1 = 0.6x, Level 3 = 1.0x, Level 5 = 1.4x, Level 6 = 1.6x, Level 7 = 1.8x
+    // Effort Index = (distanceFt / 158 when logged, else minutes) * non-linear level multiplier
+    // Lvl 5 = 1.4x (1300 ft -> 2100 CR), Lvl 6 = 1.95x (1000 ft -> 2148 CR), Lvl 7 = 2.55x (1330 ft -> 2700 CR)
     const maxLvl = exercise.maxLevel ?? 7;
     const effLevel = Number.isFinite(weightLbs) && weightLbs > 0 ? Math.min(maxLvl, Math.max(1, Math.round(weightLbs))) : 3;
     const baseUnits = distanceFt && distanceFt > 0 ? distanceFt / 158 : reps;
-    return Math.round(baseUnits * (0.4 + 0.2 * effLevel) * 10) / 10;
+    return Math.round(baseUnits * getMachineLevelMultiplier(effLevel) * 10) / 10;
   }
   if (exercise.scoringType === 'timed_hold') {
     // Score directly in raw seconds (stretches/tendon holds) or raw minutes (cardio)
@@ -236,8 +250,8 @@ export function getStandardTargetLabel(
     return `~${equivMins}m @ ${refIncline}% · ${refSpeed} mph`;
   }
   if (exercise.scoringType === 'machine_level_time') {
-    const refLevel = 5;
-    const factorPerMin = 0.4 + 0.2 * refLevel; // 1.4x
+    const refLevel = thresholdVal >= 17 ? 7 : thresholdVal >= 14 ? 6 : 5;
+    const factorPerMin = getMachineLevelMultiplier(refLevel);
     const equivFt = Math.max(100, Math.round(((thresholdVal / factorPerMin) * 158) / 25) * 25);
     return `~${equivFt} ft @ Lvl ${refLevel}`;
   }
