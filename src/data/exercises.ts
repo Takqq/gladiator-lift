@@ -1382,7 +1382,7 @@ export const EXERCISES: Exercise[] = [
     durationUnit: 'min',
     maxLevel: 7,
     standards: {
-      // Effort Index = (distanceFt / 200 || minutes) * (0.4 + 0.2 * level) -> e.g. 1300 ft @ Level 5 = 9.1 (~1920 CR)
+      // Effort Index = (distanceFt / 158 || minutes) * (0.4 + 0.2 * level) -> e.g. 1300 ft @ Level 5 = 11.5 (2100 CR Duelist)
       male: { combatant: 2.0, challenger: 4.5, rival: 7.5, duelist: 11.5, elite: 16.0, gladiator: 21.0, r1Gladiator: 28.0 },
       female: { combatant: 1.5, challenger: 3.5, rival: 6.0, duelist: 9.0, elite: 12.5, gladiator: 17.0, r1Gladiator: 23.0 },
     },
