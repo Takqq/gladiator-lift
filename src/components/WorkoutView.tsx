@@ -2367,7 +2367,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 className={`cat-chip ${addLiftFilters.length === 0 ? 'is-active' : ''}`}
                 onClick={() => setAddLiftFilters([])}
               >
-                All ({EXERCISES.length})
+                All
               </button>
               {ADD_LIFT_FILTER_ORDER.map((cat) => {
                 const isSelected = addLiftFilters.includes(cat);

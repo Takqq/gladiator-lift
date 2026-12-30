@@ -1106,9 +1106,19 @@ img {
 
 .add-lift-filters {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: 6px;
+}
+
+.add-lift-filters .cat-chip {
+  flex: 1 0 auto;
+  justify-content: center;
+  min-height: 29px;
+  padding: 0 6px;
+  font-size: 11px;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 .cat-chip {
@@ -5094,11 +5104,12 @@ img {
   display: grid;
   grid-template-columns: 0.9fr 0.95fr 1.2fr 0.95fr;
   gap: 5px;
+  margin-bottom: 8px;
 }
 
 .diff-filter-chip {
-  min-height: 34px;
-  padding: 5px 3px;
+  min-height: 30px;
+  padding: 4px 3px;
   border-radius: var(--r-xs);
   border: 1px solid var(--border-subtle);
   background: var(--bg-input);
