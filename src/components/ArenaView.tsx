@@ -205,7 +205,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                                       {idx < 2 && <span className="top2-badge">TOP {idx + 1}</span>}
                                     </div>
                                     <div className="bracket-ex-meta">
-                                      PR: {formatSetPerformance(ex, best.bestWeightLbs, best.bestReps, profile.unit, best.bestSpeedMph)}
+                                      PR: {formatSetPerformance(ex, best.bestWeightLbs, best.bestReps, profile.unit, best.bestSpeedMph, best.bestDistanceFt)}
                                     </div>
                                   </div>
                                 </div>
@@ -291,7 +291,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                     <div className="lift-rank-name">{ex.shortName}</div>
                     <div className="lift-rank-meta">
                       {best
-                        ? `Best: ${formatSetPerformance(ex, best.bestWeightLbs, best.bestReps, profile.unit, best.bestSpeedMph)}`
+                        ? `Best: ${formatSetPerformance(ex, best.bestWeightLbs, best.bestReps, profile.unit, best.bestSpeedMph, best.bestDistanceFt)}`
                         : 'Tap for form & rank targets'}
                     </div>
                   </div>

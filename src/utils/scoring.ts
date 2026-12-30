@@ -38,7 +38,8 @@ export function formatSetPerformance(
   weightLbs: number,
   reps: number,
   unit: WeightUnit,
-  speedMph?: number
+  speedMph?: number,
+  distanceFt?: number
 ): string {
   if (exercise.scoringType === 'treadmill_incline') {
     const inc = Number.isFinite(weightLbs) && (weightLbs > 0 || speedMph !== undefined) ? Math.round(weightLbs) : 10;
@@ -49,7 +50,8 @@ export function formatSetPerformance(
     const maxLvl = exercise.maxLevel ?? 7;
     const lvl = Number.isFinite(weightLbs) && weightLbs > 0 ? Math.min(maxLvl, Math.max(1, Math.round(weightLbs))) : 3;
     const mins = Math.round(reps * 10) / 10;
-    return `Lvl ${lvl} · ${mins}m`;
+    const ft = distanceFt && distanceFt > 0 ? Math.round(distanceFt) : 0;
+    return ft > 0 ? `Lvl ${lvl} · ${ft} ft · ${mins}m` : `Lvl ${lvl} · ${mins}m`;
   }
   if (exercise.scoringType === 'timed_hold') {
     return exercise.durationUnit === 'min' ? `${reps} min` : `${reps}s`;
@@ -96,7 +98,7 @@ export function formatSetEntryPerformance(
     const rightStr = formatSetPerformance(exercise, rW, rR, unit, set.speedMph);
     return `L ${leftStr} / R ${rightStr}`;
   }
-  return formatSetPerformance(exercise, set.weight, set.reps, unit, set.speedMph);
+  return formatSetPerformance(exercise, set.weight, set.reps, unit, set.speedMph, set.distanceFt);
 }
 
 /** Vertical feet climbed on an incline treadmill: speed(mph) * 5280 * (min/60) * (incline/100) */
@@ -115,9 +117,12 @@ export function computeSetE1RMLbs(
   weightLbs: number,
   reps: number,
   bodyweightLbs: number,
-  speedMph?: number
+  speedMph?: number,
+  distanceFt?: number
 ): number {
-  if (reps <= 0) return 0;
+  if (reps <= 0 && !(exercise.scoringType === 'machine_level_time' && distanceFt && distanceFt > 0)) {
+    return 0;
+  }
   if (exercise.scoringType === 'completion') return 0;
   if (exercise.scoringType === 'treadmill_incline') {
     // Effort Index = minutes * (speed / 3.0) * (1 + incline% / 10)
@@ -127,10 +132,12 @@ export function computeSetE1RMLbs(
     return Math.round(reps * (effSpeed / 3.0) * (1 + effIncline / 10) * 10) / 10;
   }
   if (exercise.scoringType === 'machine_level_time') {
-    // Effort Index = minutes * (0.4 + 0.2 * level) -> Level 1 = 0.6x, Level 3 = 1.0x, Level 5 = 1.4x, Level 7 = 1.8x
+    // Effort Index = (distanceFt / 75 when logged, else minutes) * (0.4 + 0.2 * level)
+    // Level 1 = 0.6x, Level 3 = 1.0x, Level 5 = 1.4x, Level 6 = 1.6x, Level 7 = 1.8x
     const maxLvl = exercise.maxLevel ?? 7;
     const effLevel = Number.isFinite(weightLbs) && weightLbs > 0 ? Math.min(maxLvl, Math.max(1, Math.round(weightLbs))) : 3;
-    return Math.round(reps * (0.4 + 0.2 * effLevel) * 10) / 10;
+    const baseUnits = distanceFt && distanceFt > 0 ? distanceFt / 75 : reps;
+    return Math.round(baseUnits * (0.4 + 0.2 * effLevel) * 10) / 10;
   }
   if (exercise.scoringType === 'timed_hold') {
     // Score directly in raw seconds (stretches/tendon holds) or raw minutes (cardio)
@@ -231,8 +238,8 @@ export function getStandardTargetLabel(
   if (exercise.scoringType === 'machine_level_time') {
     const refLevel = 5;
     const factorPerMin = 0.4 + 0.2 * refLevel; // 1.4x
-    const equivMins = Math.max(0.5, Math.round((thresholdVal / factorPerMin) * 2) / 2);
-    return `~${equivMins}m @ Lvl ${refLevel}`;
+    const equivFt = Math.max(50, Math.round(((thresholdVal / factorPerMin) * 75) / 10) * 10);
+    return `~${equivFt} ft @ Lvl ${refLevel}`;
   }
   if (exercise.scoringType === 'timed_hold') {
     return exercise.durationUnit === 'min'
@@ -279,8 +286,15 @@ export function computeExerciseBests(
       if (!ex || ex.scoringType === 'completion') continue;
 
       for (const set of logged.sets) {
-        if (!set.completed || set.reps <= 0) continue;
-        const e1rm = computeSetE1RMLbs(ex, set.weight, set.reps, profile.bodyweightLbs, set.speedMph);
+        if (!set.completed || (set.reps <= 0 && !(ex.scoringType === 'machine_level_time' && set.distanceFt && set.distanceFt > 0))) continue;
+        const e1rm = computeSetE1RMLbs(
+          ex,
+          set.weight,
+          set.reps,
+          profile.bodyweightLbs,
+          set.speedMph,
+          set.distanceFt
+        );
         const cr = computeExerciseCR(ex, e1rm, profile);
         const existing = bests[ex.id];
         if (!existing || cr > existing.cr || (cr === existing.cr && e1rm > existing.bestE1RMLbs)) {
@@ -290,6 +304,7 @@ export function computeExerciseBests(
             bestWeightLbs: set.weight,
             bestReps: set.reps,
             bestSpeedMph: set.speedMph,
+            bestDistanceFt: set.distanceFt,
             cr,
             dateISO: session.dateISO,
           };
@@ -467,11 +482,12 @@ export function getExerciseHistory(
     let bestW = logged.sets[0].weight;
     let bestR = logged.sets[0].reps;
     let bestSpd = logged.sets[0].speedMph;
+    let bestFt = logged.sets[0].distanceFt;
     let bestCR = 0;
 
     for (const s of logged.sets) {
-      if (s.reps <= 0) continue;
-      const metric = computeSetE1RMLbs(ex, s.weight, s.reps, profile.bodyweightLbs, s.speedMph);
+      if (s.reps <= 0 && !(ex.scoringType === 'machine_level_time' && s.distanceFt && s.distanceFt > 0)) continue;
+      const metric = computeSetE1RMLbs(ex, s.weight, s.reps, profile.bodyweightLbs, s.speedMph, s.distanceFt);
       const cr = computeExerciseCR(ex, metric, profile);
       if (cr > bestCR || (cr === bestCR && metric >= bestMetric)) {
         bestCR = cr;
@@ -479,6 +495,7 @@ export function getExerciseHistory(
         bestW = s.weight;
         bestR = s.reps;
         bestSpd = s.speedMph;
+        bestFt = s.distanceFt;
       }
     }
 
@@ -489,7 +506,7 @@ export function getExerciseHistory(
       bestWeightLbs: bestW,
       bestReps: bestR,
       bestMetric,
-      bestDisplay: formatSetPerformance(ex, bestW, bestR, profile.unit, bestSpd),
+      bestDisplay: formatSetPerformance(ex, bestW, bestR, profile.unit, bestSpd, bestFt),
       cr: bestCR,
     });
   }
@@ -506,7 +523,9 @@ export function formatImprovementDelta(
   newWeightLbs: number,
   newReps: number,
   newMetric: number,
-  unit: WeightUnit
+  unit: WeightUnit,
+  prevDistanceFt?: number,
+  newDistanceFt?: number
 ): string | null {
   if (newMetric <= prevMetric) return null;
   if (exercise.scoringType === 'treadmill_incline') {
@@ -514,6 +533,9 @@ export function formatImprovementDelta(
     return pctGain > 0 ? `+${pctGain}% climb output` : 'New PR';
   }
   if (exercise.scoringType === 'machine_level_time') {
+    const ftDiff =
+      newDistanceFt && prevDistanceFt ? Math.round(newDistanceFt - prevDistanceFt) : 0;
+    if (ftDiff > 0) return `+${ftDiff} ft pulled`;
     const pctGain = Math.round(((newMetric - prevMetric) / Math.max(1, prevMetric)) * 100);
     return pctGain > 0 ? `+${pctGain}% rope output` : 'New PR';
   }

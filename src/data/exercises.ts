@@ -1376,13 +1376,13 @@ export const EXERCISES: Exercise[] = [
     cues: [
       'Dial machine tension between Level 1 and Level 7 for a challenging hand-over-hand pull (standing, half-kneeling, or angled).',
       'Reach tall, engage shoulder blades down, and pull continuously hand-over-hand with crisp rhythm.',
-      'Log Level (1–7) and minutes (0.5 min steps), and tap + Add Set if you split into multiple rounds or angles.',
+      'Log Level (1–7), Feet Pulled from the console, and Minutes — tap + Add Set if splitting angles (e.g. 3.5m straight + 1.5m angled) to beat your total ft pulled.',
     ],
     scoringType: 'machine_level_time',
     durationUnit: 'min',
     maxLevel: 7,
     standards: {
-      // Effort Index = minutes * (0.4 + 0.2 * level) -> e.g. 3.5 min @ Level 5 = 4.9
+      // Effort Index = (distanceFt / 75 || minutes) * (0.4 + 0.2 * level) -> e.g. 400 ft @ Level 5 = 7.5 (Rival I)
       male: { combatant: 2.0, challenger: 4.5, rival: 7.5, duelist: 11.5, elite: 16.0, gladiator: 21.0, r1Gladiator: 28.0 },
       female: { combatant: 1.5, challenger: 3.5, rival: 6.0, duelist: 9.0, elite: 12.5, gladiator: 17.0, r1Gladiator: 23.0 },
     },

@@ -178,7 +178,7 @@ export const FormGifModal: React.FC<FormGifModalProps> = ({
                 <div className="pr-banner-row">
                   <span className="meta-label">All-Time PR</span>
                   <strong>
-                    {formatSetPerformance(exercise, best.bestWeightLbs, best.bestReps, profile.unit, best.bestSpeedMph)} ·{' '}
+                    {formatSetPerformance(exercise, best.bestWeightLbs, best.bestReps, profile.unit, best.bestSpeedMph, best.bestDistanceFt)} ·{' '}
                     {currentRank.shortName} ({currentCR} CR)
                   </strong>
                 </div>

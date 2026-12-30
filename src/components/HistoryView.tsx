@@ -69,7 +69,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     );
   };
 
-  const updateEditSet = (exIdx: number, setIdx: number, patch: { weight?: number; reps?: number }) => {
+  const updateEditSet = (
+    exIdx: number,
+    setIdx: number,
+    patch: { weight?: number; reps?: number; distanceFt?: number }
+  ) => {
     setEditDraft((prev) =>
       prev.map((le, ei) =>
         ei !== exIdx
@@ -225,7 +229,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         PR:{' '}
                         <strong>
                           {best
-                            ? formatSetPerformance(ex, best.bestWeightLbs, best.bestReps, profile.unit, best.bestSpeedMph)
+                            ? formatSetPerformance(ex, best.bestWeightLbs, best.bestReps, profile.unit, best.bestSpeedMph, best.bestDistanceFt)
                             : latest.bestDisplay}
                         </strong>{' '}
                         · {logsCount} {logsCount === 1 ? 'log' : 'logs'}
@@ -345,6 +349,26 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                                               }}
                                             />
                                             <span>{isMachineLevel ? 'lvl' : profile.unit}</span>
+                                          </label>
+                                        )}
+                                        {isMachineLevel && (
+                                          <label className="edit-input-wrap">
+                                            <input
+                                              type="number"
+                                              inputMode="numeric"
+                                              min={0}
+                                              step={10}
+                                              className="history-edit-input"
+                                              placeholder="ft"
+                                              value={s.distanceFt && s.distanceFt > 0 ? Math.round(s.distanceFt) : ''}
+                                              onChange={(e) => {
+                                                const v = parseInt(e.target.value, 10);
+                                                updateEditSet(exIdx, sIdx, {
+                                                  distanceFt: Number.isFinite(v) && v >= 0 ? v : 0,
+                                                });
+                                              }}
+                                            />
+                                            <span>ft</span>
                                           </label>
                                         )}
                                         <label className="edit-input-wrap">

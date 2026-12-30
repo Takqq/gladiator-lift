@@ -84,9 +84,10 @@ export interface Exercise {
 
 export interface SetEntry {
   id: string;
-  weight: number; // stored in lbs internally (or incline % for treadmill_incline)
+  weight: number; // stored in lbs internally (or incline % for treadmill_incline, level 1-7 for machine_level_time)
   reps: number;
   speedMph?: number; // treadmill speed in mph for treadmill_incline
+  distanceFt?: number; // feet pulled for machine_level_time (e.g. Endless Rope Pull console readout)
   completed: boolean;
   rpe?: number;
   /** Optional unilateral L/R tracking for exercises where both sides form 1 complete set */
@@ -137,6 +138,7 @@ export interface ExerciseBest {
   bestWeightLbs: number;
   bestReps: number;
   bestSpeedMph?: number;
+  bestDistanceFt?: number;
   cr: number;
   dateISO: string;
 }

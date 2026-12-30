@@ -276,6 +276,7 @@ function buildDraftFromIds(
           weight: prev ? prev.weight : getStarterWeightForProfile(ex, profile),
           reps: prev ? prev.reps : defaultRepNum,
           ...(defaultSpeed !== undefined ? { speedMph: prev?.speedMph ?? defaultSpeed } : {}),
+          ...(prev?.distanceFt !== undefined ? { distanceFt: prev.distanceFt } : {}),
           completed: false,
         };
       });
@@ -912,7 +913,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         scoredWeight,
         scoredReps,
         profile.bodyweightLbs,
-        targetSet.speedMph
+        targetSet.speedMph,
+        targetSet.distanceFt
       );
       const newCR = computeExerciseCR(ex, e1rm, profile);
       const prevBestCR = bests[ex.id]?.cr ?? 0;
@@ -1204,7 +1206,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         const w = patch.weight ?? targetSet.weight;
         const r = patch.reps ?? targetSet.reps;
         const spd = patch.speedMph ?? targetSet.speedMph;
-        const e1rm = computeSetE1RMLbs(ex, w, r, profile.bodyweightLbs, spd);
+        const ft = patch.distanceFt ?? targetSet.distanceFt;
+        const e1rm = computeSetE1RMLbs(ex, w, r, profile.bodyweightLbs, spd, ft);
         const newCR = computeExerciseCR(ex, e1rm, profile);
         const prevBestCR = bests[ex.id]?.cr ?? 0;
         const prevRank = getRankForCR(prevBestCR);
@@ -1346,6 +1349,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               ...(last?.leftReps !== undefined ? { leftReps: last.leftReps } : {}),
               ...(last?.rightReps !== undefined ? { rightReps: last.rightReps } : {}),
               ...(last?.speedMph !== undefined ? { speedMph: last.speedMph } : {}),
+              ...(last?.distanceFt !== undefined ? { distanceFt: last.distanceFt } : {}),
               leftDone: false,
               rightDone: false,
               completed: false,
@@ -1417,6 +1421,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             weight: prevSet ? prevSet.weight : initWeight,
             reps: prevSet ? prevSet.reps : defaultRepNum,
             ...(defaultSpeed !== undefined ? { speedMph: prevSet?.speedMph ?? defaultSpeed } : {}),
+            ...(prevSet?.distanceFt !== undefined ? { distanceFt: prevSet.distanceFt } : {}),
             completed: false,
           };
         }),
@@ -1591,7 +1596,14 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       let achievedCR = 0;
       if (ex && ex.scoringType !== 'completion') {
         for (const s of doneSets) {
-          const e1rm = computeSetE1RMLbs(ex, s.weight, s.reps, profile.bodyweightLbs, s.speedMph);
+          const e1rm = computeSetE1RMLbs(
+            ex,
+            s.weight,
+            s.reps,
+            profile.bodyweightLbs,
+            s.speedMph,
+            s.distanceFt
+          );
           const cr = computeExerciseCR(ex, e1rm, profile);
           if (cr > achievedCR || (cr === achievedCR && e1rm > bestE1RM)) {
             bestE1RM = e1rm;
@@ -2576,8 +2588,15 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
           let sessionBestCR = 0;
           if (!isCompletionOnly) {
             for (const s of draft.sets) {
-              if (s.reps > 0) {
-                const e1rm = computeSetE1RMLbs(ex, s.weight, s.reps, profile.bodyweightLbs, s.speedMph);
+              if (s.reps > 0 || (ex.scoringType === 'machine_level_time' && s.distanceFt && s.distanceFt > 0)) {
+                const e1rm = computeSetE1RMLbs(
+                  ex,
+                  s.weight,
+                  s.reps,
+                  profile.bodyweightLbs,
+                  s.speedMph,
+                  s.distanceFt
+                );
                 const cr = computeExerciseCR(ex, e1rm, profile);
                 if (cr > sessionBestCR) sessionBestCR = cr;
               }
@@ -2653,7 +2672,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                           {isCompletionOnly
                             ? 'Conquest XP'
                             : prevBest
-                              ? `PR: ${formatSetPerformance(ex, prevBest.bestWeightLbs, prevBest.bestReps, profile.unit, prevBest.bestSpeedMph)} (${displayRank.shortName})`
+                              ? `PR: ${formatSetPerformance(ex, prevBest.bestWeightLbs, prevBest.bestReps, profile.unit, prevBest.bestSpeedMph, prevBest.bestDistanceFt)} (${displayRank.shortName})`
                               : 'Unranked'}
                         </span>
                       </div>
@@ -2836,7 +2855,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
               {/* Set Logger Table */}
               <div className="sets-table">
-                {ex.scoringType !== 'treadmill_incline' && (
+                {ex.scoringType !== 'treadmill_incline' && !isMachineLevel && (
                   <div className="sets-header">
                     <span>{ex.trackSides ? 'Side' : 'Set'}</span>
                     {!hideWeightCol && (
@@ -2886,10 +2905,208 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                     set.weight,
                     set.reps,
                     profile.bodyweightLbs,
-                    set.speedMph
+                    set.speedMph,
+                    set.distanceFt
                   );
                   const setCR = computeExerciseCR(ex, setE1RM, profile);
                   const setRank = getRankForCR(setCR);
+
+                  if (isMachineLevel) {
+                    const lvlVal = Math.min(maxLevel, Math.max(1, Math.round(set.weight || 3)));
+                    const ftVal =
+                      set.distanceFt && set.distanceFt > 0 ? Math.round(set.distanceFt) : 0;
+                    const paceFtPerMin =
+                      ftVal > 0 && set.reps > 0 ? Math.round(ftVal / set.reps) : 0;
+
+                    return (
+                      <div
+                        key={set.id}
+                        className={`set-row is-treadmill ${set.completed ? 'is-done' : ''}`}
+                      >
+                        <div className="treadmill-row-top">
+                          <div className="treadmill-row-meta">
+                            <span className="set-num">Set {sIdx + 1}</span>
+                            {setCR > 0 && (
+                              <span
+                                className="treadmill-cr-pill"
+                                style={{ color: setRank.accentColor }}
+                              >
+                                {setRank.shortName} · {setCR} CR
+                              </span>
+                            )}
+                            {paceFtPerMin > 0 && (
+                              <span className="treadmill-vert-hint">
+                                {paceFtPerMin} ft/min
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className={`check-btn ${set.completed ? 'is-checked' : ''}`}
+                            aria-pressed={set.completed}
+                            aria-label={`Mark set ${sIdx + 1} complete`}
+                            onClick={() =>
+                              updateSet(exIdx, sIdx, {
+                                completed: !set.completed,
+                                weight: lvlVal,
+                              })
+                            }
+                          >
+                            ✓
+                          </button>
+                        </div>
+
+                        <div className="treadmill-controls-grid is-rope-grid">
+                          <div className="treadmill-field">
+                            <span className="treadmill-field-label">Level (1–{maxLevel})</span>
+                            <div className="stepper-cell">
+                              <button
+                                type="button"
+                                className="step-btn"
+                                aria-label="Decrease level"
+                                onClick={() =>
+                                  updateSet(exIdx, sIdx, {
+                                    weight: Math.max(1, lvlVal - 1),
+                                  })
+                                }
+                              >
+                                −
+                              </button>
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                max={maxLevel}
+                                step={1}
+                                className="num-input"
+                                aria-label={`Set ${sIdx + 1} resistance level`}
+                                value={lvlVal}
+                                onChange={(e) => {
+                                  const parsed = parseInt(e.target.value, 10);
+                                  updateSet(exIdx, sIdx, {
+                                    weight: Number.isFinite(parsed)
+                                      ? Math.min(maxLevel, Math.max(1, parsed))
+                                      : 1,
+                                  });
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="step-btn"
+                                aria-label="Increase level"
+                                onClick={() =>
+                                  updateSet(exIdx, sIdx, {
+                                    weight: Math.min(maxLevel, lvlVal + 1),
+                                  })
+                                }
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="treadmill-field">
+                            <span className="treadmill-field-label">Feet Pulled</span>
+                            <div className="stepper-cell">
+                              <button
+                                type="button"
+                                className="step-btn"
+                                aria-label="Decrease feet pulled"
+                                onClick={() =>
+                                  updateSet(exIdx, sIdx, {
+                                    distanceFt: Math.max(0, ftVal - 10),
+                                  })
+                                }
+                              >
+                                −
+                              </button>
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                step={10}
+                                placeholder="ft"
+                                className="num-input"
+                                aria-label={`Set ${sIdx + 1} feet pulled`}
+                                value={ftVal > 0 ? ftVal : ''}
+                                onChange={(e) => {
+                                  const raw = e.target.value.trim();
+                                  if (!raw) {
+                                    updateSet(exIdx, sIdx, { distanceFt: 0 });
+                                    return;
+                                  }
+                                  const parsed = parseInt(raw, 10);
+                                  updateSet(exIdx, sIdx, {
+                                    distanceFt: Number.isFinite(parsed) && parsed >= 0 ? parsed : 0,
+                                  });
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="step-btn"
+                                aria-label="Increase feet pulled"
+                                onClick={() =>
+                                  updateSet(exIdx, sIdx, {
+                                    distanceFt: ftVal + 10,
+                                  })
+                                }
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="treadmill-field">
+                            <span className="treadmill-field-label">Minutes</span>
+                            <div className="stepper-cell">
+                              <button
+                                type="button"
+                                className="step-btn"
+                                aria-label="Decrease minutes"
+                                onClick={() =>
+                                  updateSet(exIdx, sIdx, {
+                                    reps: Math.max(0.5, Math.round((set.reps - 0.5) * 10) / 10),
+                                  })
+                                }
+                              >
+                                −
+                              </button>
+                              <input
+                                type="number"
+                                inputMode="decimal"
+                                min={0.5}
+                                step={0.5}
+                                className="num-input"
+                                aria-label={`Set ${sIdx + 1} minutes`}
+                                value={set.reps}
+                                onChange={(e) => {
+                                  const parsed = parseFloat(e.target.value);
+                                  updateSet(exIdx, sIdx, {
+                                    reps:
+                                      Number.isFinite(parsed) && parsed > 0
+                                        ? Math.round(parsed * 10) / 10
+                                        : 0.5,
+                                  });
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="step-btn"
+                                aria-label="Increase minutes"
+                                onClick={() =>
+                                  updateSet(exIdx, sIdx, {
+                                    reps: Math.round((set.reps + 0.5) * 10) / 10,
+                                  })
+                                }
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
 
                   if (ex.scoringType === 'treadmill_incline') {
                     const inclineVal = Math.max(0, Math.round(set.weight));
@@ -3497,6 +3714,24 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                     </div>
                   );
                 })}
+                {isMachineLevel &&
+                  draft.sets.length > 1 &&
+                  (() => {
+                    const totalFt = draft.sets.reduce(
+                      (sum, s) => sum + (s.distanceFt && s.distanceFt > 0 ? Math.round(s.distanceFt) : 0),
+                      0
+                    );
+                    const totalMin =
+                      Math.round(draft.sets.reduce((sum, s) => sum + (s.reps || 0), 0) * 10) / 10;
+                    if (totalFt <= 0) return null;
+                    const avgPace = totalMin > 0 ? Math.round(totalFt / totalMin) : 0;
+                    return (
+                      <div className="plate-loader-hint">
+                        Total Pulled: <strong>{totalFt} ft</strong> · {totalMin} min
+                        {avgPace > 0 ? ` · ${avgPace} ft/min` : ''}
+                      </div>
+                    );
+                  })()}
               </div>
 
               <div className="exercise-foot">

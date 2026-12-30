@@ -232,16 +232,29 @@ export const App: React.FC = () => {
       let bestMetric = 0;
       let bestW = logged.sets[0].weight;
       let bestR = logged.sets[0].reps;
+      let bestSpd = logged.sets[0].speedMph;
+      let bestFt = logged.sets[0].distanceFt;
       let bestCR = 0;
       for (const s of logged.sets) {
-        if (s.reps <= 0) continue;
-        const metric = computeSetE1RMLbs(ex, s.weight, s.reps, activeProfile.bodyweightLbs);
+        if (s.reps <= 0 && !(ex.scoringType === 'machine_level_time' && s.distanceFt && s.distanceFt > 0)) {
+          continue;
+        }
+        const metric = computeSetE1RMLbs(
+          ex,
+          s.weight,
+          s.reps,
+          activeProfile.bodyweightLbs,
+          s.speedMph,
+          s.distanceFt
+        );
         const cr = computeExerciseCR(ex, metric, activeProfile);
         if (cr > bestCR || (cr === bestCR && metric >= bestMetric)) {
           bestCR = cr;
           bestMetric = metric;
           bestW = s.weight;
           bestR = s.reps;
+          bestSpd = s.speedMph;
+          bestFt = s.distanceFt;
         }
       }
 
@@ -262,7 +275,9 @@ export const App: React.FC = () => {
               bestW,
               bestR,
               bestMetric,
-              activeProfile.unit
+              activeProfile.unit,
+              prev.bestDistanceFt,
+              bestFt
             )
           : null;
 
@@ -274,7 +289,7 @@ export const App: React.FC = () => {
         name: ex.shortName,
         category: ex.category,
         setsCount: logged.sets.length,
-        bestDisplay: formatSetPerformance(ex, bestW, bestR, activeProfile.unit),
+        bestDisplay: formatSetPerformance(ex, bestW, bestR, activeProfile.unit, bestSpd, bestFt),
         newCR: bestCR,
         crGain,
         newRank,
