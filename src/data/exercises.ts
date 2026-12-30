@@ -1382,9 +1382,9 @@ export const EXERCISES: Exercise[] = [
     durationUnit: 'min',
     maxLevel: 7,
     standards: {
-      // Effort Index = (distanceFt / 158 || minutes) * (0.4 + 0.2 * level) -> 1300 ft @ Lvl 5 = 2100 CR, 1900 ft @ Lvl 7 = 2708 CR
-      male: { combatant: 2.0, challenger: 4.5, rival: 7.5, duelist: 11.5, elite: 14.8, gladiator: 17.2, r1Gladiator: 21.5 },
-      female: { combatant: 1.5, challenger: 3.5, rival: 6.0, duelist: 9.2, elite: 11.8, gladiator: 13.8, r1Gladiator: 17.2 },
+      // Effort Index = (distanceFt / 158 || minutes) * non-linear level mult -> 1300 ft @ Lvl 5 = 2100 CR, 1000 ft @ Lvl 6 = 2153 CR, 1200 ft @ Lvl 7 = 2700 CR
+      male: { combatant: 2.8, challenger: 5.5, rival: 8.2, duelist: 11.5, elite: 14.5, gladiator: 16.5, r1Gladiator: 19.4 },
+      female: { combatant: 2.2, challenger: 4.4, rival: 6.6, duelist: 9.2, elite: 11.6, gladiator: 13.2, r1Gladiator: 15.5 },
     },
   },
 
