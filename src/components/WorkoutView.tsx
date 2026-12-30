@@ -23,6 +23,7 @@ import {
   isIsometricExercise,
 } from '../data/exercises';
 import { getRankForCR } from '../data/ranks';
+import { EXERCISE_MUSCLES } from '../data/muscles';
 import {
   computeExerciseCR,
   computeSessionVolumeLbs,
@@ -214,6 +215,50 @@ const CATEGORY_LABELS: Record<ExerciseCategory, string> = {
   cardio: 'Cardio',
 };
 
+type AddLiftFilterKey = ExerciseCategory | 'chest' | 'shoulders' | 'biceps' | 'triceps';
+
+const ADD_LIFT_FILTER_ORDER: AddLiftFilterKey[] = [
+  'pull',
+  'push',
+  'chest',
+  'shoulders',
+  'biceps',
+  'triceps',
+  'forearm',
+  'legs',
+  'core',
+  'tendons',
+  'mobility',
+  'cardio',
+];
+
+const ADD_LIFT_FILTER_LABELS: Record<AddLiftFilterKey, string> = {
+  ...CATEGORY_LABELS,
+  chest: 'Chest',
+  shoulders: 'Shoulders',
+  biceps: 'Biceps',
+  triceps: 'Triceps',
+};
+
+function matchesAddLiftFilter(ex: Exercise, filter: AddLiftFilterKey): boolean {
+  const m = EXERCISE_MUSCLES[ex.id];
+  if (filter === 'chest') {
+    return Boolean(m?.primary.includes('chest')) || ex.id === 'bench-dips' || ex.id === 'planche-lean';
+  }
+  if (filter === 'shoulders') {
+    return Boolean(m?.primary.includes('front-delts') || m?.primary.includes('rear-delts'));
+  }
+  if (filter === 'biceps') {
+    return Boolean(
+      m?.primary.includes('biceps') || (ex.category === 'pull' && m?.secondary.includes('biceps'))
+    );
+  }
+  if (filter === 'triceps') {
+    return Boolean(m?.primary.includes('triceps')) || ex.id === 'planche-lean';
+  }
+  return ex.category === filter;
+}
+
 function makeUid(): string {
   return Math.random().toString(36).slice(2, 10);
 }
@@ -379,7 +424,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [showAddLift, setShowAddLift] = useState<boolean>(false);
-  const [addLiftFilters, setAddLiftFilters] = useState<ExerciseCategory[]>(() =>
+  const [addLiftFilters, setAddLiftFilters] = useState<AddLiftFilterKey[]>(() =>
     getDefaultFiltersForBlock(workoutDraft.activeBlock)
   );
   const [addLiftDiffFilters, setAddLiftDiffFilters] = useState<TrainingLevel[]>([]);
@@ -420,10 +465,10 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   };
   const [muscleMapScope, setMuscleMapScope] = useState<'block' | 'all'>('block');
 
-  const toggleCategoryFilter = (cat: ExerciseCategory) => {
+  const toggleCategoryFilter = (cat: AddLiftFilterKey) => {
     setAddLiftFilters((prev) => {
       const next = prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat];
-      return next.length === CATEGORY_ORDER.length ? [] : next;
+      return next.length === ADD_LIFT_FILTER_ORDER.length ? [] : next;
     });
   };
 
@@ -2319,7 +2364,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               >
                 All ({EXERCISES.length})
               </button>
-              {CATEGORY_ORDER.map((cat) => {
+              {ADD_LIFT_FILTER_ORDER.map((cat) => {
                 const isSelected = addLiftFilters.includes(cat);
                 return (
                   <button
@@ -2330,7 +2375,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                     onClick={() => toggleCategoryFilter(cat)}
                   >
                     <span className="cat-pip" aria-hidden="true" />
-                    <span>{CATEGORY_LABELS[cat]}</span>
+                    <span>{ADD_LIFT_FILTER_LABELS[cat]}</span>
                   </button>
                 );
               })}
@@ -2370,7 +2415,10 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                     CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)
                 )
                 .filter((ex) => {
-                  if (addLiftFilters.length > 0 && !addLiftFilters.includes(ex.category)) {
+                  if (
+                    addLiftFilters.length > 0 &&
+                    !addLiftFilters.some((f) => matchesAddLiftFilter(ex, f))
+                  ) {
                     return false;
                   }
                   const isIso = isIsometricExercise(ex);

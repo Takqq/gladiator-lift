@@ -1142,6 +1142,10 @@ img {
 /* Muted category color scoping */
 .cat-pull { --cat-color: var(--cat-pull); }
 .cat-push { --cat-color: var(--cat-push); }
+.cat-chest { --cat-color: #e06d6d; }
+.cat-shoulders { --cat-color: #e59f4d; }
+.cat-biceps { --cat-color: #7c9ce6; }
+.cat-triceps { --cat-color: #c584e0; }
 .cat-legs { --cat-color: var(--cat-legs); }
 .cat-core { --cat-color: var(--cat-core); }
 .cat-forearm { --cat-color: var(--cat-forearm); }
