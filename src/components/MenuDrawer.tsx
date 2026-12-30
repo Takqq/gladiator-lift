@@ -23,6 +23,7 @@ interface MenuDrawerProps {
   onToggleVoice: () => void;
   onOpenAddLift: () => void;
   onLoadKeepItSimple: () => void;
+  onOpenWorkoutGenerator: () => void;
   onJumpToSettings: () => void;
 }
 
@@ -50,6 +51,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   onToggleVoice,
   onOpenAddLift,
   onLoadKeepItSimple,
+  onOpenWorkoutGenerator,
   onJumpToSettings,
 }) => {
   useEffect(() => {
@@ -273,6 +275,17 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           <section className="drawer-section">
             <h3 className="drawer-section-title">Quick Actions</h3>
             <div className="drawer-actions">
+              <button
+                type="button"
+                className="btn-create-workout-drawer"
+                onClick={() => {
+                  onClose();
+                  onOpenWorkoutGenerator();
+                }}
+              >
+                <strong>Let&apos;s Create Your Workout Today</strong>
+                <span>Guided quiz · Time, focus, sets &amp; rest</span>
+              </button>
               <button
                 type="button"
                 className="btn-keep-simple-drawer"

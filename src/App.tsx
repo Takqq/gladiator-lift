@@ -67,6 +67,7 @@ export const App: React.FC = () => {
   const [themeId, setThemeId] = useState<ThemeId>(() => loadSavedThemeId());
   const [addLiftTrigger, setAddLiftTrigger] = useState<number>(0);
   const [keepItSimpleTrigger, setKeepItSimpleTrigger] = useState<number>(0);
+  const [createWorkoutTrigger, setCreateWorkoutTrigger] = useState<number>(0);
   const [inspectedExercise, setInspectedExercise] = useState<Exercise | null>(null);
   const [zoomedExercise, setZoomedExercise] = useState<Exercise | null>(null);
   const [sessionSummary, setSessionSummary] = useState<SessionResultSummary | null>(null);
@@ -542,6 +543,7 @@ export const App: React.FC = () => {
             voiceEnabled={voiceEnabled}
             addLiftTrigger={addLiftTrigger}
             keepItSimpleTrigger={keepItSimpleTrigger}
+            createWorkoutTrigger={createWorkoutTrigger}
             onToggleVoice={toggleVoice}
             onInspectExercise={setInspectedExercise}
             onZoomGif={setZoomedExercise}
@@ -661,6 +663,10 @@ export const App: React.FC = () => {
         onLoadKeepItSimple={() => {
           setActiveTab('workout');
           setKeepItSimpleTrigger((n) => n + 1);
+        }}
+        onOpenWorkoutGenerator={() => {
+          setActiveTab('workout');
+          setCreateWorkoutTrigger((n) => n + 1);
         }}
         onJumpToSettings={() => {
           setActiveTab('history');
