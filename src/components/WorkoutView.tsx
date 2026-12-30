@@ -281,6 +281,11 @@ function getStarterWeightForProfile(ex: Exercise, profile: Profile): number {
   if (ex.scoringType !== 'weighted' && ex.scoringType !== 'timed_carry') return 0;
   if (ex.id === 'forearm-armor') return isFemale ? 5 : 10;
   if (ex.id === 'reverse-wrist-curl') return isFemale ? 4 : 8;
+  if (ex.id === 'db-bicep-curl' || ex.id === 'db-hammer-curl') return isFemale ? 10 : 20;
+  if (ex.id === 'overhead-db-tricep-ext') return isFemale ? 15 : 30;
+  if (ex.id === 'cable-tricep-pushdown') return isFemale ? 20 : 40;
+  if (ex.id === 'cable-chest-fly') return isFemale ? 10 : 20;
+  if (ex.id === 'flat-db-bench-press') return isFemale ? 30 : 60;
   if (ex.id === 'face-pulls') return isFemale ? 20 : 30;
   if (ex.id === 'farmers-carry') return isFemale ? 25 : 50;
   if (ex.id === 'sled-push') return isFemale ? 45 : 90;
@@ -2922,9 +2927,14 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                                   : `Sled Load (${profile.unit})`
                                 : ex.id === 'single-arm-db-row' ||
                                     ex.id === 'forearm-armor' ||
-                                    ex.id === 'reverse-wrist-curl'
+                                    ex.id === 'reverse-wrist-curl' ||
+                                    ex.id === 'db-bicep-curl' ||
+                                    ex.id === 'db-hammer-curl' ||
+                                    ex.id === 'cable-chest-fly'
                                   ? `Per Hand (${profile.unit})`
-                                  : ex.id === 'incline-db-bench' || ex.id === 'bulgarian-split-squat'
+                                  : ex.id === 'incline-db-bench' ||
+                                      ex.id === 'flat-db-bench-press' ||
+                                      ex.id === 'bulgarian-split-squat'
                                     ? `Total · 2 DBs (${profile.unit})`
                                     : `Weight (${profile.unit})`}
                       </span>

@@ -339,6 +339,30 @@ export const EXERCISE_MUSCLES: Record<string, ExerciseMuscleProfile> = {
     primary: ['quads', 'glutes', 'hip-flexors'],
     secondary: ['adductors', 'hamstrings', 'core'],
   },
+  'overhead-db-tricep-ext': {
+    primary: ['triceps'],
+    secondary: ['front-delts', 'core'],
+  },
+  'cable-tricep-pushdown': {
+    primary: ['triceps'],
+    secondary: ['forearms'],
+  },
+  'db-bicep-curl': {
+    primary: ['biceps'],
+    secondary: ['forearms'],
+  },
+  'db-hammer-curl': {
+    primary: ['biceps', 'forearms'],
+    secondary: [],
+  },
+  'cable-chest-fly': {
+    primary: ['chest'],
+    secondary: ['front-delts', 'core'],
+  },
+  'flat-db-bench-press': {
+    primary: ['chest', 'triceps'],
+    secondary: ['front-delts'],
+  },
 };
 
 export interface MuscleHeatEntry {
