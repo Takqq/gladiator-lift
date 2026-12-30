@@ -134,10 +134,6 @@ export const EXERCISE_MUSCLES: Record<string, ExerciseMuscleProfile> = {
     primary: ['traps-upper-back', 'lats'],
     secondary: ['forearms', 'rear-delts'],
   },
-  'wrist-circles': {
-    primary: ['forearms'],
-    secondary: [],
-  },
 
   // Block 2A: Day A (Pull, Core, Forearm) + Beginner Variants
   'pull-ups': {

@@ -5,6 +5,7 @@ const DRAFT_KEY_PREFIX = 'gladiator_lift_active_draft_v1_';
 
 const DEPRECATED_EXERCISE_ID_MAP: Record<string, string> = {
   'shoulder-dislocates': 'chest-stretch',
+  'wrist-circles': 'forearm-floor-stretch',
 };
 
 function mapExerciseId(id: string): string {
