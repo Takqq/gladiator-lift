@@ -6308,6 +6308,11 @@ img {
   font-weight: 800;
 }
 
+.gen-start-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .gen-flex-note {
   margin: 0;
   font-size: 11px;

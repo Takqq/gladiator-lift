@@ -68,13 +68,9 @@ export const WorkoutGeneratorModal: React.FC<WorkoutGeneratorModalProps> = ({
   const toggleGoal = (goalId: WorkoutGoalId) => {
     setGoals((prev) => {
       if (prev.includes(goalId)) {
-        if (prev.length === 1) return prev;
         return prev.filter((g) => g !== goalId);
       }
-      if (goalId === 'mobility' && prev.length === 1 && prev[0] === 'full_body') {
-        return ['mobility'];
-      }
-      const next = [...prev.filter((g) => g !== 'full_body' || goalId !== 'full_body'), goalId];
+      const next = [...prev, goalId];
       if (next.length > 3) {
         return next.slice(next.length - 3);
       }
@@ -114,6 +110,8 @@ export const WorkoutGeneratorModal: React.FC<WorkoutGeneratorModalProps> = ({
   const warmupNames = !isPureMobility
     ? plan.blocks.mobility.map((id) => EXERCISE_MAP[id]?.shortName).filter((n): n is string => Boolean(n))
     : [];
+
+  const hasGoals = goals.length > 0;
 
   return (
     <div
@@ -264,21 +262,36 @@ export const WorkoutGeneratorModal: React.FC<WorkoutGeneratorModalProps> = ({
         {/* Sticky Live Preview & Start CTA */}
         <div className="gen-modal-footer">
           <div className="gen-preview-box">
-            <strong className="gen-preview-summary">{plan.summaryText}</strong>
-            <span className="gen-preview-list">
-              {warmupNames.length > 0 ? `Warmup: ${warmupNames.join(' · ')}  |  ` : ''}
-              {previewNames.join(' · ')}
-            </span>
+            {hasGoals ? (
+              <>
+                <strong className="gen-preview-summary">{plan.summaryText}</strong>
+                <span className="gen-preview-list">
+                  {warmupNames.length > 0 ? `Warmup: ${warmupNames.join(' · ')}  |  ` : ''}
+                  {previewNames.join(' · ')}
+                </span>
+              </>
+            ) : (
+              <>
+                <strong className="gen-preview-summary">Pick 1–3 focus areas above</strong>
+                <span className="gen-preview-list">
+                  Tap any goal chip to build your workout.
+                </span>
+              </>
+            )}
           </div>
           <button
             type="button"
             className="btn-primary btn-full gen-start-btn"
+            disabled={!hasGoals}
             onClick={() => {
+              if (!hasGoals) return;
               onApplyPlan(plan);
               onClose();
             }}
           >
-            Start This Workout ({totalExercises} {totalExercises === 1 ? 'Exercise' : 'Exercises'})
+            {hasGoals
+              ? `Start This Workout (${totalExercises} ${totalExercises === 1 ? 'Exercise' : 'Exercises'})`
+              : 'Select a Focus Above'}
           </button>
           <p className="gen-flex-note">
             You can freely add, swap, or remove exercises and sets mid-workout anytime.
