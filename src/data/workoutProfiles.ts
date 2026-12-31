@@ -19,6 +19,17 @@ export interface WorkoutProfileTemplate {
 
 export const WORKOUT_PROFILES: WorkoutProfileTemplate[] = [
   {
+    id: 'keep-it-simple',
+    name: 'Keep It Simple · The Big 3',
+    badge: 'Big 3',
+    estMinutes: 10,
+    tagline: 'Dead Hangs · Plank Hold · Wall Sit Iso',
+    primaryPhase: 'strength',
+    blocks: {
+      strength: ['dead-hang', 'plank-hold', 'wall-sit-iso'],
+    },
+  },
+  {
     id: 'steel-cable-tendons',
     name: 'Steel Cable Tendons',
     badge: 'Tendons',

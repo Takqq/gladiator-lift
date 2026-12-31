@@ -568,7 +568,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   const applyMultiBlockPlan = (
     resolved: { mobility: string[]; strength: string[]; cardio: string[] },
     primaryPhase: BlockPhase,
-    loadedProfileName: string,
     options?: {
       strengthSetsOverride?: number;
       strengthRestSecOverride?: number;
@@ -601,7 +600,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         ...prev,
         activeBlock: targetBlock,
         strengthRestSecOverride: options?.strengthRestSecOverride,
-        loadedProfileName,
         blocks: {
           ...prev.blocks,
           mobility:
@@ -629,11 +627,11 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   const applyWorkoutProfile = (template: WorkoutProfileTemplate) => {
     const resolved = resolveWorkoutProfileBlocks(template, profile.trainingLevel, strengthDay);
-    applyMultiBlockPlan(resolved, template.primaryPhase, template.name);
+    applyMultiBlockPlan(resolved, template.primaryPhase);
   };
 
   const applyGeneratedWorkout = (plan: GeneratedWorkoutPlan) => {
-    applyMultiBlockPlan(plan.blocks, plan.primaryPhase, plan.label, {
+    applyMultiBlockPlan(plan.blocks, plan.primaryPhase, {
       strengthSetsOverride: plan.setsPerExercise,
       strengthRestSecOverride: plan.restSec,
       cardioMinutesByExId: plan.cardioMinutesByExId,
@@ -1648,12 +1646,15 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     setWorkoutDraft((prev) => {
       const nextCollapsed = { ...(prev.collapsedIds ?? {}) };
       if (removedId) delete nextCollapsed[removedId];
+      const nextBlocks = {
+        ...prev.blocks,
+        [prev.activeBlock]: prev.blocks[prev.activeBlock].filter((_, i) => i !== exIndex),
+      };
+      const clearRest = nextBlocks.dayA.length === 0 && nextBlocks.dayB.length === 0;
       const next: PersistedWorkoutDraft = {
         ...prev,
-        blocks: {
-          ...prev.blocks,
-          [prev.activeBlock]: prev.blocks[prev.activeBlock].filter((_, i) => i !== exIndex),
-        },
+        blocks: nextBlocks,
+        strengthRestSecOverride: clearRest ? undefined : prev.strengthRestSecOverride,
         collapsedIds: nextCollapsed,
         updatedAtMs: Date.now(),
       };
@@ -1799,9 +1800,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       (blockDoneCounts.cardio > 0 ? 1 : 0);
 
     let routineLabel: string;
-    if (workoutDraft.loadedProfileName) {
-      routineLabel = workoutDraft.loadedProfileName;
-    } else if (activeBlocksUsed > 1) {
+    if (activeBlocksUsed > 1) {
       const segs: string[] = [];
       if (blockDoneCounts.dayA > 0) segs.push('Day A (Pull)');
       if (blockDoneCounts.dayB > 0) segs.push('Day B (Push/Legs)');
@@ -2458,22 +2457,17 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
           {activePhase === 'strength' &&
             !showAddLift &&
-            (workoutDraft.loadedProfileName ||
-              workoutDraft.strengthRestSecOverride !== undefined) && (
-              <div className="active-plan-strip">
-                {workoutDraft.loadedProfileName && (
-                  <span className="active-plan-name">{workoutDraft.loadedProfileName}</span>
-                )}
-                {workoutDraft.strengthRestSecOverride !== undefined && (
-                  <button
-                    type="button"
-                    className="active-rest-chip"
-                    onClick={clearRestOverride}
-                    title="Reset strength rest timer back to default 2:15"
-                  >
-                    Rest {formatClock(workoutDraft.strengthRestSecOverride)} ✕
-                  </button>
-                )}
+            draftExercises.length > 0 &&
+            workoutDraft.strengthRestSecOverride !== undefined && (
+              <div className="active-rest-row">
+                <button
+                  type="button"
+                  className="active-rest-chip"
+                  onClick={clearRestOverride}
+                  title="Reset strength rest timer back to default 2:15"
+                >
+                  Custom Rest {formatClock(workoutDraft.strengthRestSecOverride)} ✕
+                </button>
               </div>
             )}
 
@@ -2702,66 +2696,39 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
         />
       )}
 
-      {/* Calm Empty-Day Prompt (Default Clean Slate — Build Your Own, Guided Builder, or Pre-Made Profile) */}
+      {/* Calm Empty-Day Prompt (Compact 3-Control Clean Slate) */}
       {draftExercises.length === 0 && !showAddLift && (
         <section className="empty-workout-prompt" aria-label="Start your workout">
-          <div className="empty-workout-icon" aria-hidden="true">
-            +
-          </div>
           <h2 className="empty-workout-title">
             {activePhase === 'mobility'
-              ? 'Ready to Warm Up?'
+              ? 'Warmup & Mobility'
               : activePhase === 'cardio'
-                ? 'Add Your Cardio'
-                : "Build Today's Workout"}
+                ? 'Cardio Block'
+                : "Today's Workout"}
           </h2>
-          <p className="empty-workout-sub">
-            {activePhase === 'mobility'
-              ? 'Pick your stretches, build a custom session, or load a pre-made flow.'
-              : activePhase === 'cardio'
-                ? 'Pick incline walks, sleds, ropes, or load a pre-made conditioning plan.'
-                : 'Pick exercises, answer a quick quiz, or load a pre-made workout profile.'}
-          </p>
           <button
             type="button"
             className="btn-primary btn-full empty-workout-cta"
             onClick={openAddLiftForCurrentBlock}
           >
             {activePhase === 'mobility'
-              ? '+ Pick Stretches for Today'
+              ? '+ Pick Stretches'
               : activePhase === 'cardio'
-                ? '+ Pick Cardio for Today'
-                : '+ Pick Exercises for Today'}
+                ? '+ Pick Cardio'
+                : '+ Pick Exercises'}
           </button>
 
           <button
             type="button"
-            className="btn-create-workout-card"
+            className="empty-action-row"
             onClick={() => {
               setShowProfileDropdown(false);
               setShowGeneratorModal(true);
             }}
           >
-            <span className="create-workout-kicker">GUIDED QUESTIONNAIRE</span>
-            <strong>Let&apos;s Create Your Workout Today</strong>
-            <span className="create-workout-sub">
-              Set time, focus, sets &amp; rest — auto-built to fit your schedule
-            </span>
+            <span>Let&apos;s Create Your Workout</span>
+            <span className="empty-action-tag">Quiz</span>
           </button>
-
-          {activePhase !== 'cardio' && (
-            <button
-              type="button"
-              className="btn-keep-simple-card"
-              onClick={loadKeepItSimple}
-            >
-              <span className="keep-simple-kicker">BEGINNER &amp; BUSY-DAY ESSENTIAL</span>
-              <strong>Keep It Simple · The Big 3</strong>
-              <span className="keep-simple-sub">
-                Dead Hangs · Plank Hold · Wall Sit Iso (10 min)
-              </span>
-            </button>
-          )}
 
           {/* Scroll-Down Menu of Pre-Made Workout Profiles */}
           <div className="profile-dropdown-wrap">
@@ -2772,7 +2739,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               aria-haspopup="listbox"
               onClick={() => setShowProfileDropdown((prev) => !prev)}
             >
-              <span>Load a Pre-Made Workout Profile</span>
+              <span>Pre-Made Workouts</span>
               <span className="profile-dropdown-caret" aria-hidden="true">
                 {showProfileDropdown ? '▴' : '▾'}
               </span>

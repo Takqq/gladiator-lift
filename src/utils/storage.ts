@@ -57,7 +57,6 @@ export interface PersistedWorkoutDraft {
   clockStartedAtMs: number | null;
   restEndsAtMs: number | null;
   strengthRestSecOverride?: number;
-  loadedProfileName?: string;
   collapsedIds?: Record<string, boolean>;
   notes: string;
   updatedAtMs: number;
@@ -159,10 +158,6 @@ export function loadWorkoutDraft(profileId: string): PersistedWorkoutDraft | nul
         parsed.strengthRestSecOverride >= 15 &&
         parsed.strengthRestSecOverride <= 600
           ? Math.round(parsed.strengthRestSecOverride)
-          : undefined,
-      loadedProfileName:
-        typeof parsed.loadedProfileName === 'string' && parsed.loadedProfileName.trim().length > 0
-          ? parsed.loadedProfileName.trim()
           : undefined,
       collapsedIds,
       notes: typeof parsed.notes === 'string' ? parsed.notes : '',
